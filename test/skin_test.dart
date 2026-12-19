@@ -35,16 +35,16 @@ void main() {
     const head = Key('head');
 
     Widget pin(PinState state, {bool reduceMotion = false}) => MaterialApp(
-          home: MediaQuery(
-            data: MediaQueryData(disableAnimations: reduceMotion),
-            child: Center(
-              child: AnimatedPin(
-                state: state,
-                child: const SizedBox(key: head, width: 10, height: 10),
-              ),
-            ),
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduceMotion),
+        child: Center(
+          child: AnimatedPin(
+            state: state,
+            child: const SizedBox(key: head, width: 10, height: 10),
           ),
-        );
+        ),
+      ),
+    );
 
     setUp(() {
       // The landing taps a haptic, which goes to the platform.
@@ -52,8 +52,9 @@ void main() {
           .setMockMethodCallHandler(SystemChannels.platform, (_) async => null);
     });
 
-    testWidgets('lifts while dragging and lands back when idle',
-        (tester) async {
+    testWidgets('lifts while dragging and lands back when idle', (
+      tester,
+    ) async {
       await tester.pumpWidget(pin(PinState.idle));
       final resting = tester.getTopLeft(find.byKey(head));
 
@@ -83,20 +84,21 @@ void main() {
 
   group('SelectedPlace', () {
     Widget place({required bool isLoading}) => MaterialApp(
-          home: Material(
-            child: SelectedPlace(
-              onTap: () {},
-              isLoading: isLoading,
-              loadingLabel: 'Finding place...',
-              locationName: 'Liberation Tower',
-              formattedAddress: 'Kuwait City',
-              selectedPlaceConfig: const SelectedPlaceConfig(),
-            ),
-          ),
-        );
+      home: Material(
+        child: SelectedPlace(
+          onTap: () {},
+          isLoading: isLoading,
+          loadingLabel: 'Finding place...',
+          locationName: 'Liberation Tower',
+          formattedAddress: 'Kuwait City',
+          selectedPlaceConfig: const SelectedPlaceConfig(),
+        ),
+      ),
+    );
 
-    testWidgets('disables Confirm and hides the text while loading',
-        (tester) async {
+    testWidgets('disables Confirm and hides the text while loading', (
+      tester,
+    ) async {
       await tester.pumpWidget(place(isLoading: true));
 
       final button = tester.widget<FilledButton>(find.byType(FilledButton));
@@ -105,8 +107,9 @@ void main() {
       expect(find.bySemanticsLabel('Finding place...'), findsOneWidget);
     });
 
-    testWidgets('shows the place and enables Confirm once loaded',
-        (tester) async {
+    testWidgets('shows the place and enables Confirm once loaded', (
+      tester,
+    ) async {
       await tester.pumpWidget(place(isLoading: false));
 
       final button = tester.widget<FilledButton>(find.byType(FilledButton));
@@ -129,8 +132,9 @@ void main() {
           ),
         );
 
-    testWidgets('does not search again when only the cursor moves',
-        (tester) async {
+    testWidgets('does not search again when only the cursor moves', (
+      tester,
+    ) async {
       final controller = TextEditingController();
       addTearDown(controller.dispose);
       final searches = <String>[];

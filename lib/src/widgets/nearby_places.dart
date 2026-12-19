@@ -41,10 +41,7 @@ class NearbyPlaces extends StatelessWidget {
           const Divider(),
           if (nearbyPlaceText != null)
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 8,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
               child: Text(
                 nearbyPlaceText!,
                 style: nearbyPlaceStyle ?? const TextStyle(fontSize: 16),
@@ -63,21 +60,21 @@ class NearbyPlaces extends StatelessWidget {
                     ),
                   )
                 : ListView.builder(
-              padding: EdgeInsets.zero,
-              itemCount: nearbyPlaces.length,
-              itemBuilder: (context, index) {
-                final place = nearbyPlaces[index];
-                return NearbyPlaceItem(
-                  nearbyPlace: place,
-                  onTap: () {
-                    if (place.latLng != null && place.name != null) {
-                      onNearbyPlaceClicked?.call(place);
-                    }
-                  },
-                  nearbyPlaceStyle: nearbyPlaceItemStyle,
-                );
-              },
-            ),
+                    padding: EdgeInsets.zero,
+                    itemCount: nearbyPlaces.length,
+                    itemBuilder: (context, index) {
+                      final place = nearbyPlaces[index];
+                      return NearbyPlaceItem(
+                        nearbyPlace: place,
+                        onTap: () {
+                          if (place.latLng != null && place.name != null) {
+                            onNearbyPlaceClicked?.call(place);
+                          }
+                        },
+                        nearbyPlaceStyle: nearbyPlaceItemStyle,
+                      );
+                    },
+                  ),
           ),
         ],
       ),

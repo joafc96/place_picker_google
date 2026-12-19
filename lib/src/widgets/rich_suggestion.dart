@@ -11,11 +11,7 @@ class RichSuggestion extends StatelessWidget {
   final VoidCallback? onTap;
   final AutoCompleteItem autoCompleteItem;
 
-  const RichSuggestion({
-    super.key,
-    required this.autoCompleteItem,
-    this.onTap,
-  });
+  const RichSuggestion({super.key, required this.autoCompleteItem, this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -74,8 +70,10 @@ class RichSuggestion extends StatelessWidget {
     final value = text ?? autoCompleteItem.text ?? '';
 
     final start = (autoCompleteItem.offset ?? 0).clamp(0, value.length);
-    final end =
-        (start + (autoCompleteItem.length ?? 0)).clamp(start, value.length);
+    final end = (start + (autoCompleteItem.length ?? 0)).clamp(
+      start,
+      value.length,
+    );
 
     return [
       if (start > 0) TextSpan(text: value.substring(0, start), style: style),

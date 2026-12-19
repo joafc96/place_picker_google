@@ -31,7 +31,7 @@ class NearbyPlaceItem extends StatelessWidget {
                 nearbyPlace.name ?? '',
                 style: nearbyPlaceStyle ?? const TextStyle(fontSize: 16),
               ),
-            )
+            ),
           ],
         ),
       ),

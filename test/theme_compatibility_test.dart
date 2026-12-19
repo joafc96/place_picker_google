@@ -24,9 +24,7 @@ void main() {
   testWidgets('uses the theme of an app on material_ui', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        theme: ThemeData(
-          colorScheme: const ColorScheme.light(onSurface: _ink),
-        ),
+        theme: ThemeData(colorScheme: const ColorScheme.light(onSurface: _ink)),
         home: const Material(child: _selectedPlace),
       ),
     );
@@ -34,8 +32,9 @@ void main() {
     expect(_nameColor(tester), _ink);
   });
 
-  testWidgets('does not see the theme of an app still on flutter/material',
-      (tester) async {
+  testWidgets('does not see the theme of an app still on flutter/material', (
+    tester,
+  ) async {
     // The two libraries keep separate themes. If Flutter ever joins them,
     // this fails, and the README's workaround can go.
     await tester.pumpWidget(
@@ -51,19 +50,20 @@ void main() {
   });
 
   testWidgets(
-      'an app still on flutter/material styles it with a material_ui Theme',
-      (tester) async {
-    await tester.pumpWidget(
-      legacy.MaterialApp(
-        home: Theme(
-          data: ThemeData(
-            colorScheme: const ColorScheme.light(onSurface: _ink),
+    'an app still on flutter/material styles it with a material_ui Theme',
+    (tester) async {
+      await tester.pumpWidget(
+        legacy.MaterialApp(
+          home: Theme(
+            data: ThemeData(
+              colorScheme: const ColorScheme.light(onSurface: _ink),
+            ),
+            child: const Material(child: _selectedPlace),
           ),
-          child: const Material(child: _selectedPlace),
         ),
-      ),
-    );
+      );
 
-    expect(_nameColor(tester), _ink);
-  });
+      expect(_nameColor(tester), _ink);
+    },
+  );
 }

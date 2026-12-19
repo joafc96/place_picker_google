@@ -10,11 +10,7 @@ import 'package:place_picker_google/src/widgets/skin/picker_skin.dart';
 /// and drops back with a small bounce and a haptic tap when the map stops.
 /// Under Reduce Motion it moves without animating.
 class AnimatedPin extends StatefulWidget {
-  const AnimatedPin({
-    super.key,
-    this.child,
-    this.state = PinState.idle,
-  });
+  const AnimatedPin({super.key, this.child, this.state = PinState.idle});
 
   /// The pin to draw. Defaults to the platform's pin.
   final Widget? child;
@@ -81,10 +77,16 @@ class _AnimatedPinState extends State<AnimatedPin>
               bottom: -3,
               child: Opacity(
                 opacity: (1 - .5 * t).clamp(0.0, 1.0),
-                child: Transform.scale(scale: 1 - .45 * t, child: const _GroundShadow()),
+                child: Transform.scale(
+                  scale: 1 - .45 * t,
+                  child: const _GroundShadow(),
+                ),
               ),
             ),
-            Transform.translate(offset: Offset(0, -_liftHeight * t), child: pin),
+            Transform.translate(
+              offset: Offset(0, -_liftHeight * t),
+              child: pin,
+            ),
           ],
         );
       },

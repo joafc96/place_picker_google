@@ -13,9 +13,7 @@ const _iosKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY_IOS');
 const _webKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY_WEB');
 
 void main() {
-  runApp(
-    const MyApp(),
-  );
+  runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
@@ -87,28 +85,22 @@ class _GooglePlacePickerExampleState extends State<GooglePlacePickerExample> {
             apiKey: kIsWeb
                 ? _webKey
                 : Platform.isAndroid
-                    ? _androidKey
-                    : _iosKey,
+                ? _androidKey
+                : _iosKey,
             onPlacePicked: (LocationResult result) {
               debugPrint("Place picked: ${result.formattedAddress}");
               Navigator.of(context).pop();
             },
             enableNearbyPlaces: false,
             showSearchInput: true,
-            initialLocation: const LatLng(
-              29.378586,
-              47.990341,
-            ),
+            initialLocation: const LatLng(29.378586, 47.990341),
             myLocationEnabled: true,
             myLocationButtonEnabled: true,
             onMapCreated: (controller) {
               mapController = controller;
             },
             searchInputConfig: const SearchInputConfig(
-              padding: EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 8,
-              ),
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               autofocus: false,
               textDirection: TextDirection.ltr,
             ),

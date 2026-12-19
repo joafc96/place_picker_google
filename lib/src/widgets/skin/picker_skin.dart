@@ -20,8 +20,8 @@ abstract class PickerSkin {
     final isApple = switch (style) {
       PickerStyle.cupertino => true,
       PickerStyle.material => false,
-      PickerStyle.adaptive => platform == TargetPlatform.iOS ||
-          platform == TargetPlatform.macOS,
+      PickerStyle.adaptive =>
+        platform == TargetPlatform.iOS || platform == TargetPlatform.macOS,
     };
     return isApple ? const CupertinoPickerSkin() : const MaterialPickerSkin();
   }

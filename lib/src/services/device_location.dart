@@ -1,6 +1,10 @@
 import 'dart:async';
 
-import 'package:geolocator/geolocator.dart';
+// The platform interface, not package:geolocator, whose main library exports
+// a web only file. pub.dev reads that import as "no Android support". The
+// geolocator plugins are still registered, as package:geolocator stays a
+// dependency.
+import 'package:geolocator_platform_interface/geolocator_platform_interface.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// What [DeviceLocation.locate] found.
@@ -40,10 +44,14 @@ class DeviceLocation {
   /// How long to wait for a fresh position before using the last known one.
   final Duration timeLimit;
 
+  GeolocatorPlatform get _geolocator => GeolocatorPlatform.instance;
+
   /// Asks for permission if it has not been answered yet, then reads the
   /// position.
   Future<LocationLookup> locate() async {
-    if (!await Geolocator.isLocationServiceEnabled()) return const ServicesOff();
+    if (!await _geolocator.isLocationServiceEnabled()) {
+      return const ServicesOff();
+    }
     if (!await _hasPermission()) return const LocationDenied();
 
     final position = await _currentOrLastKnown();
@@ -53,16 +61,16 @@ class DeviceLocation {
   }
 
   /// Opens the system's location settings. True when they opened.
-  Future<bool> openSettings() => Geolocator.openLocationSettings();
+  Future<bool> openSettings() => _geolocator.openLocationSettings();
 
   /// Opens this app's page in the system settings, where location access
   /// can be allowed. True when it opened.
-  Future<bool> openAppSettings() => Geolocator.openAppSettings();
+  Future<bool> openAppSettings() => _geolocator.openAppSettings();
 
   Future<bool> _hasPermission() async {
-    var permission = await Geolocator.checkPermission();
+    var permission = await _geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
+      permission = await _geolocator.requestPermission();
     }
     return permission == LocationPermission.whileInUse ||
         permission == LocationPermission.always;
@@ -70,7 +78,7 @@ class DeviceLocation {
 
   Future<Position?> _currentOrLastKnown() async {
     try {
-      return await Geolocator.getCurrentPosition(
+      return await _geolocator.getCurrentPosition(
         locationSettings: LocationSettings(timeLimit: timeLimit),
       );
     } on TimeoutException {
@@ -81,7 +89,7 @@ class DeviceLocation {
     }
 
     try {
-      return await Geolocator.getLastKnownPosition();
+      return await _geolocator.getLastKnownPosition();
     } on Exception {
       // Not supported on the web.
       return null;

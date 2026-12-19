@@ -29,8 +29,7 @@ class MaterialPickerSkin extends PickerSkin {
     required bool visible,
     required String label,
     required VoidCallback onPressed,
-  }) =>
-      null;
+  }) => null;
 
   @override
   Widget searchIcon(BuildContext context) =>
@@ -54,7 +53,8 @@ class MaterialPickerSkin extends PickerSkin {
       tooltip: config.tooltip,
       mini: config.mini,
       elevation: config.elevation ?? 3,
-      shape: config.shape ??
+      shape:
+          config.shape ??
           const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(18)),
           ),
@@ -65,7 +65,10 @@ class MaterialPickerSkin extends PickerSkin {
           ? SizedBox(
               width: 22,
               height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.5, color: foreground),
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: foreground,
+              ),
             )
           : config.child ?? const Icon(Icons.my_location),
     );
@@ -170,10 +173,10 @@ class MaterialPickerSkin extends PickerSkin {
 
   @override
   Widget activityIndicator(BuildContext context) => const SizedBox(
-        width: 24,
-        height: 24,
-        child: CircularProgressIndicator(strokeWidth: 2.5),
-      );
+    width: 24,
+    height: 24,
+    child: CircularProgressIndicator(strokeWidth: 2.5),
+  );
 
   @override
   Color skeletonColor(BuildContext context) =>

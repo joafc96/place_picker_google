@@ -3,11 +3,7 @@ class AddressComponentGG {
   final String? shortName;
   final List<String>? types;
 
-  const AddressComponentGG({
-    this.longName,
-    this.shortName,
-    this.types,
-  });
+  const AddressComponentGG({this.longName, this.shortName, this.types});
 
   factory AddressComponentGG.fromJson(Map<String, dynamic> json) =>
       AddressComponentGG(
@@ -19,8 +15,8 @@ class AddressComponentGG {
       );
 
   Map<String, dynamic> toJson() => {
-        "long_name": longName,
-        "short_name": shortName,
-        "types": types == null ? [] : List<dynamic>.from(types!.map((x) => x)),
-      };
+    "long_name": longName,
+    "short_name": shortName,
+    "types": types == null ? [] : List<dynamic>.from(types!.map((x) => x)),
+  };
 }

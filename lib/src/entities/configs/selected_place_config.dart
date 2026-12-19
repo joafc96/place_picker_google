@@ -28,7 +28,9 @@ class SelectedPlaceConfig {
       fontSize: 14,
     ),
     this.actionButtonStyle,
-    this.contentPadding =
-        const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+    this.contentPadding = const EdgeInsets.symmetric(
+      horizontal: 24,
+      vertical: 16,
+    ),
   });
 }

@@ -45,7 +45,8 @@ class LocalizationConfig {
   final String openSettings;
 
   static const _addressError = "Couldn't load this address.";
-  static const _noAddressFound = 'No address found here. Move the pin a little.';
+  static const _noAddressFound =
+      'No address found here. Move the pin a little.';
   static const _searchError = "Search isn't working right now.";
   static const _placeError = "Couldn't open this place.";
   static const _retry = 'Try again';
@@ -59,10 +60,8 @@ class LocalizationConfig {
     required this.noResultsFound,
     required this.unnamedLocation,
     this.locationDisabledTitle = 'Location is disabled',
-    this.locationDisabledMessageIOS =
-        'To use location, go to your Settings App > Privacy > Location Services.',
-    this.locationDisabledMessage =
-        'The app needs to access your location. Please enable location service.',
+    this.locationDisabledMessageIOS = 'To use location, go to your Settings App > Privacy > Location Services.',
+    this.locationDisabledMessage = 'The app needs to access your location. Please enable location service.',
     this.cancel = 'Cancel',
     this.ok = 'OK',
     this.addressError = _addressError,
@@ -81,10 +80,8 @@ class LocalizationConfig {
     this.noResultsFound = 'No results found',
     this.unnamedLocation = 'Unnamed location',
     this.locationDisabledTitle = 'Location is disabled',
-    this.locationDisabledMessageIOS =
-        'To use location, go to your Settings App > Privacy > Location Services.',
-    this.locationDisabledMessage =
-        'The app needs to access your location. Please enable location service.',
+    this.locationDisabledMessageIOS = 'To use location, go to your Settings App > Privacy > Location Services.',
+    this.locationDisabledMessage = 'The app needs to access your location. Please enable location service.',
     this.cancel = 'Cancel',
     this.ok = 'OK',
     this.addressError = _addressError,

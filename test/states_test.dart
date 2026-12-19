@@ -9,15 +9,15 @@ Widget _app(Widget child) => MaterialApp(home: Material(child: child));
 void main() {
   group('SelectedPlace with an error', () {
     Widget place({VoidCallback? onRetry}) => _app(
-          SelectedPlace(
-            onTap: () {},
-            locationName: 'Old place',
-            errorText: "Couldn't load this address.",
-            onRetry: onRetry,
-            retryLabel: 'Try again',
-            selectedPlaceConfig: const SelectedPlaceConfig(),
-          ),
-        );
+      SelectedPlace(
+        onTap: () {},
+        locationName: 'Old place',
+        errorText: "Couldn't load this address.",
+        onRetry: onRetry,
+        retryLabel: 'Try again',
+        selectedPlaceConfig: const SelectedPlaceConfig(),
+      ),
+    );
 
     testWidgets('says what failed and keeps Confirm disabled', (tester) async {
       await tester.pumpWidget(place(onRetry: () {}));
@@ -36,16 +36,18 @@ void main() {
       expect(retries, 1);
     });
 
-    testWidgets('offers no retry when there is nothing to retry',
-        (tester) async {
+    testWidgets('offers no retry when there is nothing to retry', (
+      tester,
+    ) async {
       await tester.pumpWidget(place());
 
       expect(find.text('Try again'), findsNothing);
     });
   });
 
-  testWidgets('PickerMessage shows its action only with a callback',
-      (tester) async {
+  testWidgets('PickerMessage shows its action only with a callback', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _app(const PickerMessage(text: 'Oops', actionLabel: 'Settings')),
     );
@@ -65,8 +67,9 @@ void main() {
     expect(opened, isTrue);
   });
 
-  testWidgets('placeholder rows are announced once, not per row',
-      (tester) async {
+  testWidgets('placeholder rows are announced once, not per row', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
       _app(const RowsSkeleton(label: 'Finding place...', count: 3)),
@@ -76,8 +79,9 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('NearbyPlaces shows placeholder rows while loading',
-      (tester) async {
+  testWidgets('NearbyPlaces shows placeholder rows while loading', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _app(
         const NearbyPlaces(
@@ -97,19 +101,16 @@ void main() {
       noResultsFound: 'n',
       unnamedLocation: 'u',
     );
-    expect(
-      [
-        texts.addressError,
-        texts.noAddressFound,
-        texts.searchError,
-        texts.placeError,
-        texts.retry,
-        texts.locationDenied,
-        texts.locationUnknown,
-        texts.openSettings,
-      ],
-      everyElement(isNotEmpty),
-    );
+    expect([
+      texts.addressError,
+      texts.noAddressFound,
+      texts.searchError,
+      texts.placeError,
+      texts.retry,
+      texts.locationDenied,
+      texts.locationUnknown,
+      texts.openSettings,
+    ], everyElement(isNotEmpty));
     expect(texts.retry, const LocalizationConfig.init().retry);
   });
 }

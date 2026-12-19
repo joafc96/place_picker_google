@@ -56,9 +56,8 @@ class SelectedPlace extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = PickerSkin.of(context);
     final config = selectedPlaceConfig;
-    final buttonStyle = config.actionButtonStyle?.merge(
-          skin.confirmButtonStyle(context),
-        ) ??
+    final buttonStyle =
+        config.actionButtonStyle?.merge(skin.confirmButtonStyle(context)) ??
         skin.confirmButtonStyle(context);
 
     return Padding(
@@ -102,8 +101,7 @@ class SelectedPlace extends StatelessWidget {
           FilledButton(
             onPressed: isLoading || errorText != null ? null : onTap,
             style: buttonStyle,
-            child:
-                config.actionButtonChild ?? Text(config.actionButtonText),
+            child: config.actionButtonChild ?? Text(config.actionButtonText),
           ),
         ],
       ),
@@ -131,10 +129,20 @@ class _PlaceText extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (name != null)
-          Text(name!, style: nameStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Text(
+            name!,
+            style: nameStyle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         if (address != null) ...[
           const SizedBox(height: 4),
-          Text(address!, style: addressStyle, maxLines: 2, overflow: TextOverflow.ellipsis),
+          Text(
+            address!,
+            style: addressStyle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
       ],
     );

@@ -1,13 +1,6 @@
-enum PinState {
-  preparing,
-  idle,
-  dragging,
-}
+enum PinState { preparing, idle, dragging }
 
-enum SearchingState {
-  idle,
-  searching,
-}
+enum SearchingState { idle, searching }
 
 /// Which Google Places web service the picker calls for autocomplete,
 /// place details and nearby places.

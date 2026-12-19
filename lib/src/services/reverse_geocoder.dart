@@ -25,11 +25,7 @@ abstract interface class ReverseGeocoder {
 
 /// [ReverseGeocoder] backed by Google's Geocoding API.
 class GoogleReverseGeocoder implements ReverseGeocoder {
-  GoogleReverseGeocoder(
-    this._service, {
-    required this._language,
-    this._region,
-  });
+  GoogleReverseGeocoder(this._service, {required this._language, this._region});
 
   final GoogleGeocodingService _service;
 
@@ -153,7 +149,7 @@ LocationResult locationResultFromGoogle(
 /// available on the web.
 class DeviceReverseGeocoder implements ReverseGeocoder {
   DeviceReverseGeocoder([geocoding.Geocoding? geocoder])
-      : _geocoder = geocoder ?? geocoding.Geocoding();
+    : _geocoder = geocoder ?? geocoding.Geocoding();
 
   final geocoding.Geocoding _geocoder;
 

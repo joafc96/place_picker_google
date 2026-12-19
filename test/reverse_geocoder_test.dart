@@ -25,10 +25,10 @@ GoogleReverseGeocoder _geocoder(
 }
 
 Map<String, dynamic> _component(String name, List<String> types) => {
-      'long_name': name,
-      'short_name': name,
-      'types': types,
-    };
+  'long_name': name,
+  'short_name': name,
+  'types': types,
+};
 
 void main() {
   test('reads each address level once, by type', () async {
@@ -41,9 +41,16 @@ void main() {
           'address_components': [
             _component('1', ['street_number']),
             _component('Welfengarten', ['route']),
-            _component('Nordstadt', ['sublocality_level_1', 'sublocality', 'political']),
+            _component('Nordstadt', [
+              'sublocality_level_1',
+              'sublocality',
+              'political',
+            ]),
             _component('Hannover', ['locality', 'political']),
-            _component('Niedersachsen', ['administrative_area_level_1', 'political']),
+            _component('Niedersachsen', [
+              'administrative_area_level_1',
+              'political',
+            ]),
             _component('Germany', ['country', 'political']),
             _component('30167', ['postal_code']),
           ],
@@ -51,7 +58,8 @@ void main() {
       ],
     });
 
-    final result = (await geocoder.addressesAt(const LatLng(52.38, 9.72))).single;
+    final result = (await geocoder.addressesAt(const LatLng(52.38, 9.72)))
+        .single;
 
     expect(result.name, 'Welfengarten 1');
     expect(result.placeId, 'abc');
@@ -64,10 +72,12 @@ void main() {
     expect(result.country?.longName, 'Germany');
     expect(result.postalCode?.longName, '30167');
     expect(result.administrativeAreaLevel2?.longName, isNull);
-    expect(
-      result.political?.map((c) => c.longName),
-      ['Nordstadt', 'Hannover', 'Niedersachsen', 'Germany'],
-    );
+    expect(result.political?.map((c) => c.longName), [
+      'Nordstadt',
+      'Hannover',
+      'Niedersachsen',
+      'Germany',
+    ]);
   });
 
   test('locality falls back to the state when there is none', () async {
@@ -77,13 +87,17 @@ void main() {
         {
           'formatted_address': 'Kuwait City, Kuwait',
           'address_components': [
-            _component('Al Asimah', ['administrative_area_level_1', 'political']),
+            _component('Al Asimah', [
+              'administrative_area_level_1',
+              'political',
+            ]),
           ],
         },
       ],
     });
 
-    final result = (await geocoder.addressesAt(const LatLng(29.37, 47.99))).single;
+    final result = (await geocoder.addressesAt(const LatLng(29.37, 47.99)))
+        .single;
 
     expect(result.locality?.longName, 'Al Asimah');
   });
@@ -113,8 +127,11 @@ void main() {
     expect(
       () => geocoder.addressesAt(const LatLng(0, 0)),
       throwsA(
-        isA<GoogleApiException>()
-            .having((e) => e.status, 'status', 'REQUEST_DENIED'),
+        isA<GoogleApiException>().having(
+          (e) => e.status,
+          'status',
+          'REQUEST_DENIED',
+        ),
       ),
     );
   });

@@ -17,6 +17,7 @@ class GoogleMapsPlacesService extends GoogleMapsHTTPService {
   Future<http.Response> autocomplete(
     /// final String input,
     String input, {
+
     /// Session token for Google Places API
     String? sessionToken,
 
@@ -51,9 +52,7 @@ class GoogleMapsPlacesService extends GoogleMapsHTTPService {
     /// region: "us"
     String? region,
   }) async {
-    final params = <String, String>{
-      'input': input,
-    };
+    final params = <String, String>{'input': input};
 
     if (language != null) {
       params['language'] = language;
@@ -100,10 +99,7 @@ class GoogleMapsPlacesService extends GoogleMapsHTTPService {
     }
 
     final autocompleteUrl = url
-        .replace(
-          path: '${url.path}autocomplete/json',
-          queryParameters: params,
-        )
+        .replace(path: '${url.path}autocomplete/json', queryParameters: params)
         .toString();
 
     return await doGet(autocompleteUrl, headers: apiHeaders);
@@ -113,6 +109,7 @@ class GoogleMapsPlacesService extends GoogleMapsHTTPService {
     /// Location bounds for restricting results to a radius around a location
     /// location: Location(lat: -33.867, lng: 151.195)
     LatLng location, {
+
     /// Radius for restricting results to a radius around a location
     /// radius: Radius in meters
     num radius = 150,
@@ -147,10 +144,7 @@ class GoogleMapsPlacesService extends GoogleMapsHTTPService {
     }
 
     final nearbySearchUrl = url
-        .replace(
-          path: '${url.path}nearbysearch/json',
-          queryParameters: params,
-        )
+        .replace(path: '${url.path}nearbysearch/json', queryParameters: params)
         .toString();
 
     return await doGet(nearbySearchUrl, headers: apiHeaders);
@@ -160,6 +154,7 @@ class GoogleMapsPlacesService extends GoogleMapsHTTPService {
     /// Place ID provided google to decode and get the details.
     /// A textual identifier that uniquely identifies a place, returned from a Place Search.
     String placeId, {
+
     /// Session token for Google Places API
     String? sessionToken,
     List<String> fields = const [],
@@ -197,10 +192,7 @@ class GoogleMapsPlacesService extends GoogleMapsHTTPService {
     }
 
     final detailsUrl = url
-        .replace(
-          path: '${url.path}details/json',
-          queryParameters: params,
-        )
+        .replace(path: '${url.path}details/json', queryParameters: params)
         .toString();
 
     return await doGet(detailsUrl, headers: apiHeaders);

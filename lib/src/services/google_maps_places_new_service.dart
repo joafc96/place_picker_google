@@ -23,7 +23,8 @@ class GoogleMapsPlacesNewService extends GoogleMapsHTTPService {
   }) : super(apiPath: '', baseUrl: baseUrl ?? kPlacesNewBaseUrl);
 
   /// Fields read from an autocomplete response.
-  static const autocompleteFieldMask = 'suggestions.placePrediction.placeId,'
+  static const autocompleteFieldMask =
+      'suggestions.placePrediction.placeId,'
       'suggestions.placePrediction.text,'
       'suggestions.placePrediction.structuredFormat';
 
@@ -31,17 +32,18 @@ class GoogleMapsPlacesNewService extends GoogleMapsHTTPService {
   static const detailsFieldMask = ['id', 'location'];
 
   /// Fields read from a nearby search response.
-  static const nearbyFieldMask = 'places.id,'
+  static const nearbyFieldMask =
+      'places.id,'
       'places.displayName,'
       'places.location,'
       'places.iconMaskBaseUri,'
       'places.iconBackgroundColor';
 
   Map<String, String> _headers(String fieldMask) => {
-        ...?apiHeaders,
-        'X-Goog-Api-Key': ?apiKey,
-        'X-Goog-FieldMask': fieldMask,
-      };
+    ...?apiHeaders,
+    'X-Goog-Api-Key': ?apiKey,
+    'X-Goog-FieldMask': fieldMask,
+  };
 
   String _endpoint(String path, [Map<String, String>? queryParameters]) => url
       .replace(

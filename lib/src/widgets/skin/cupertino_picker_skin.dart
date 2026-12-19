@@ -33,7 +33,10 @@ class CupertinoPickerSkin extends PickerSkin {
     Color? tint,
   }) {
     return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: radius, boxShadow: floatingShadow),
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: floatingShadow,
+      ),
       child: ClipRRect(
         borderRadius: radius,
         child: BackdropFilter(
@@ -112,12 +115,13 @@ class CupertinoPickerSkin extends PickerSkin {
               child: busy
                   ? activityIndicator(context)
                   : config.child ??
-                      Icon(
-                        Icons.near_me,
-                        size: 20,
-                        color: config.foregroundColor ??
-                            Theme.of(context).colorScheme.primary,
-                      ),
+                        Icon(
+                          Icons.near_me,
+                          size: 20,
+                          color:
+                              config.foregroundColor ??
+                              Theme.of(context).colorScheme.primary,
+                        ),
             ),
           ),
         ),
@@ -196,8 +200,9 @@ class CupertinoPickerSkin extends PickerSkin {
     return FilledButton.styleFrom(
       backgroundColor: colors.primary,
       foregroundColor: colors.onPrimary,
-      disabledBackgroundColor:
-          _isDark(context) ? const Color(0xFF3A3A3C) : const Color(0xFFC7C7CC),
+      disabledBackgroundColor: _isDark(context)
+          ? const Color(0xFF3A3A3C)
+          : const Color(0xFFC7C7CC),
       disabledForegroundColor: Colors.white,
       minimumSize: const Size.fromHeight(50),
       shape: const RoundedRectangleBorder(
@@ -211,11 +216,11 @@ class CupertinoPickerSkin extends PickerSkin {
 
   @override
   TextStyle placeNameStyle(BuildContext context) => TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.3,
-        color: Theme.of(context).colorScheme.onSurface,
-      );
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.3,
+    color: Theme.of(context).colorScheme.onSurface,
+  );
 
   @override
   TextStyle placeAddressStyle(BuildContext context) =>

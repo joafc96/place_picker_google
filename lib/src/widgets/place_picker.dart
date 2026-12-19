@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
-import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import 'package:place_picker_google/place_picker_google.dart';
 import 'package:place_picker_google/src/services/index.dart';
@@ -14,6 +13,7 @@ import 'package:place_picker_google/src/utils/index.dart';
 import 'package:place_picker_google/src/widgets/picker_message.dart';
 import 'package:place_picker_google/src/widgets/skeleton.dart';
 import 'package:place_picker_google/src/widgets/skin/measure_size.dart';
+import 'package:place_picker_google/src/widgets/web/map_pointer_shield.dart';
 import 'package:place_picker_google/src/widgets/skin/picker_motion.dart';
 import 'package:place_picker_google/src/widgets/skin/picker_skin.dart';
 
@@ -28,9 +28,7 @@ typedef PinWidgetBuilder = Widget Function(
   PinState state,
 );
 
-typedef BackWidgetBuilder = Widget Function(
-  BuildContext context,
-);
+typedef BackWidgetBuilder = Widget Function(BuildContext context);
 
 /// Google place picker widget made with map widget from
 /// [google_maps_flutter](https://pub.dev/packages/google_maps_flutter)
@@ -173,8 +171,10 @@ class PlacePicker extends StatefulWidget {
   final MyLocationFABConfig myLocationFABConfig;
 
   /// The elevation provided for the autocomplete overlay.
-  @Deprecated('The suggestions panel follows the platform look now, '
-      'shadow included. Will be removed in 2.0.0.')
+  @Deprecated(
+    'The suggestions panel follows the platform look now, '
+    'shadow included. Will be removed in 2.0.0.',
+  )
   final double autoCompleteOverlayElevation;
 
   /// Whether to set the selection to tappable or scrollable
@@ -351,7 +351,6 @@ class PlacePicker extends StatefulWidget {
   State<StatefulWidget> createState() => PlacePickerState();
 }
 
-
 /// Place picker state
 class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
   /// Map Controller Completer
@@ -393,8 +392,9 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
   late final bool _ownsFocusNode;
 
   /// Controller for the search input
-  late final TextEditingController _searchController =
-      TextEditingController(text: widget.searchInputConfig.initialValue ?? '');
+  late final TextEditingController _searchController = TextEditingController(
+    text: widget.searchInputConfig.initialValue ?? '',
+  );
 
   /// Current location of the marker
   LatLng? _currentLocation;
@@ -599,7 +599,8 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
   Future<void> _offerLocationSettings() async {
     if (!mounted) return;
     final texts = widget.localizationConfig;
-    final agreed = await _skin.confirm(
+    final agreed =
+        await _skin.confirm(
           context,
           title: texts.locationDisabledTitle,
           // iOS can't open the location settings for the user, so its
@@ -643,7 +644,7 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
   /// On the web the map is an HTML element that would take clicks meant for
   /// widgets drawn over it. This stops that. Does nothing on other platforms.
   Widget _blockMapPointers(Widget child) {
-    return PointerInterceptor(intercepting: kIsWeb, child: child);
+    return shieldFromMap(child);
   }
 
   @override
@@ -720,9 +721,11 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
               Factory<ScaleGestureRecognizer>(() => ScaleGestureRecognizer()),
               Factory<PanGestureRecognizer>(() => PanGestureRecognizer()),
               Factory<HorizontalDragGestureRecognizer>(
-                  () => HorizontalDragGestureRecognizer()),
+                () => HorizontalDragGestureRecognizer(),
+              ),
               Factory<VerticalDragGestureRecognizer>(
-                  () => VerticalDragGestureRecognizer()),
+                () => VerticalDragGestureRecognizer(),
+              ),
             },
       indoorViewEnabled: widget.indoorViewEnabled,
       padding: EdgeInsets.only(bottom: _sheetInset),
@@ -739,7 +742,8 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
     final skin = _skin;
     return SafeArea(
       child: Padding(
-        padding: widget.searchInputConfig.padding ??
+        padding:
+            widget.searchInputConfig.padding ??
             const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
@@ -892,16 +896,18 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
   /// Debounce function for pin-pointing search
   void _debouncePinPointing(LatLng target) {
     _debounce?.cancel();
-    _debounce =
-        Timer(Duration(milliseconds: widget.pinPointingDebounceDuration), () {
-      if (!mounted) return;
+    _debounce = Timer(
+      Duration(milliseconds: widget.pinPointingDebounceDuration),
+      () {
+        if (!mounted) return;
 
-      /// remove selected nearby place
-      selectedNearbyPlace = null;
+        /// remove selected nearby place
+        selectedNearbyPlace = null;
 
-      // The user put the map here: resolve it without moving the camera.
-      _selectLocation(target);
-    });
+        // The user put the map here: resolve it without moving the camera.
+        _selectLocation(target);
+      },
+    );
   }
 
   /// My Location Widget
@@ -983,9 +989,9 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
       // here, the user moves the pin instead.
       onRetry: _addressStatus == _AddressStatus.failed && lastLookup != null
           ? () => _selectLocation(
-                lastLookup.latLng,
-                autoCompleteResult: lastLookup.item,
-              )
+              lastLookup.latLng,
+              autoCompleteResult: lastLookup.item,
+            )
           : null,
       retryLabel: texts.retry,
       onTap: result == null ? null : () => widget.onPlacePicked?.call(result),
@@ -1002,19 +1008,19 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
     return switch (_locationNotice) {
       null => null,
       _LocationNotice.denied => PickerMessage(
-          icon: Icons.location_disabled_outlined,
-          text: texts.locationDenied,
-          actionLabel: texts.openSettings,
-          onAction: _deviceLocation.openAppSettings,
-          padding: _noticePadding,
-        ),
+        icon: Icons.location_disabled_outlined,
+        text: texts.locationDenied,
+        actionLabel: texts.openSettings,
+        onAction: _deviceLocation.openAppSettings,
+        padding: _noticePadding,
+      ),
       _LocationNotice.unknown => PickerMessage(
-          icon: Icons.location_searching,
-          text: texts.locationUnknown,
-          actionLabel: texts.retry,
-          onAction: _locateMe,
-          padding: _noticePadding,
-        ),
+        icon: Icons.location_searching,
+        text: texts.locationUnknown,
+        actionLabel: texts.retry,
+        onAction: _locateMe,
+        padding: _noticePadding,
+      ),
     };
   }
 
@@ -1045,8 +1051,9 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
 
     if (place.isEmpty || !mounted) return;
 
-    final coordinates =
-        widget.enableCoordinateSearch ? parseCoordinates(place) : null;
+    final coordinates = widget.enableCoordinateSearch
+        ? parseCoordinates(place)
+        : null;
     if (coordinates != null) {
       displayAutoCompleteSuggestions([_coordinatesSuggestion(coordinates)]);
       return;
@@ -1198,10 +1205,7 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
     setState(() {
       markers.clear();
       markers.add(
-        Marker(
-          markerId: const MarkerId("selected-location"),
-          position: latLng,
-        ),
+        Marker(markerId: const MarkerId("selected-location"), position: latLng),
       );
     });
   }
@@ -1211,8 +1215,10 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
   /// match the location.
   ///
   /// Safe to call after the picker is closed: it then does nothing.
-  Future<void> animateToLocation(LatLng latLng,
-      {AutoCompleteItem? autoCompleteResult}) async {
+  Future<void> animateToLocation(
+    LatLng latLng, {
+    AutoCompleteItem? autoCompleteResult,
+  }) async {
     if (!mounted) return;
 
     // Camera callbacks are ignored until the place is resolved, so the end of
@@ -1249,15 +1255,19 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
 
   /// Makes [latLng] the selected place: moves the marker there, looks up its
   /// address and nearby places. Leaves the camera where it is.
-  Future<void> _selectLocation(LatLng latLng,
-      {AutoCompleteItem? autoCompleteResult}) async {
+  Future<void> _selectLocation(
+    LatLng latLng, {
+    AutoCompleteItem? autoCompleteResult,
+  }) async {
     if (!mounted) return;
     _lastLookup = (latLng: latLng, item: autoCompleteResult);
     setState(() => _searchingState = SearchingState.searching);
     try {
       if (!widget.usePinPointingSearch) setMarker(latLng);
-      await _reverseGeocodeLatLng(latLng,
-          autoCompleteResult: autoCompleteResult);
+      await _reverseGeocodeLatLng(
+        latLng,
+        autoCompleteResult: autoCompleteResult,
+      );
       if (mounted && widget.enableNearbyPlaces) await _getNearbyPlaces(latLng);
     } catch (e) {
       _reportError('Looking up the place failed', e);
@@ -1285,14 +1295,15 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
     _searchController.clear();
   }
 
-
   /// Looks up the addresses at [latLng] and selects the most precise one.
   ///
   /// Each address is named after what the user picked, the suggestion or
   /// the nearby place, when they picked one. Keeps the previous address when
   /// the lookup finds nothing or fails.
-  Future<void> _reverseGeocodeLatLng(LatLng latLng,
-      {AutoCompleteItem? autoCompleteResult}) async {
+  Future<void> _reverseGeocodeLatLng(
+    LatLng latLng, {
+    AutoCompleteItem? autoCompleteResult,
+  }) async {
     final List<LocationResult> results;
     try {
       results = await _reverseGeocoder.addressesAt(latLng);
@@ -1304,7 +1315,8 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
       return;
     }
 
-    final pickedName = autoCompleteResult?.mainText ?? selectedNearbyPlace?.name;
+    final pickedName =
+        autoCompleteResult?.mainText ?? selectedNearbyPlace?.name;
     for (final result in results) {
       result
         ..name = pickedName ?? result.name
@@ -1312,8 +1324,9 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
     }
 
     _geocodingResult = results.firstOrNull;
-    _addressStatus =
-        results.isEmpty ? _AddressStatus.notFound : _AddressStatus.found;
+    _addressStatus = results.isEmpty
+        ? _AddressStatus.notFound
+        : _AddressStatus.found;
   }
 
   /// Fetches the place autocomplete list with the query [place].
@@ -1349,7 +1362,8 @@ class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
   /// the lat,lng is required. This method fetches the lat,lng of the place and
   /// proceeds to moving the map to that location.
   Future<void> getDetailsAndSelectPlace(
-      AutoCompleteItem autoCompleteResult) async {
+    AutoCompleteItem autoCompleteResult,
+  ) async {
     _hideOverlay();
 
     final placeId = autoCompleteResult.id;

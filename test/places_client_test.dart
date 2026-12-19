@@ -21,56 +21,63 @@ MockClient _client(
 
 void main() {
   group('NewPlacesClient', () {
-    test('autocomplete sends a JSON body with key and field mask headers',
-        () async {
-      final requests = <http.Request>[];
-      final client = PlacesClient(
-        version: PlacesApiVersion.newApi,
-        apiKey: 'KEY',
-        httpClient: _client(requests, {'suggestions': []}),
-        apiHeaders: {'X-Android-Package': 'com.example'},
-      );
+    test(
+      'autocomplete sends a JSON body with key and field mask headers',
+      () async {
+        final requests = <http.Request>[];
+        final client = PlacesClient(
+          version: PlacesApiVersion.newApi,
+          apiKey: 'KEY',
+          httpClient: _client(requests, {'suggestions': []}),
+          apiHeaders: {'X-Android-Package': 'com.example'},
+        );
 
-      await client.autocomplete(
-        'new york',
-        parameters: const GoogleAPIParameters(
-          radius: 1000,
-          region: 'us',
-          types: ['restaurant'],
-          components: [Component(Component.country, 'US')],
-          origin: LatLng(1, 2),
-        ),
-        sessionToken: 'token',
-        language: 'en',
-        location: const LatLng(40.7, -74),
-      );
+        await client.autocomplete(
+          'new york',
+          parameters: const GoogleAPIParameters(
+            radius: 1000,
+            region: 'us',
+            types: ['restaurant'],
+            components: [Component(Component.country, 'US')],
+            origin: LatLng(1, 2),
+          ),
+          sessionToken: 'token',
+          language: 'en',
+          location: const LatLng(40.7, -74),
+        );
 
-      final request = requests.single;
-      expect(request.method, 'POST');
-      expect(request.url.toString(),
-          'https://places.googleapis.com/v1/places:autocomplete');
-      expect(request.url.queryParameters, isEmpty,
-          reason: 'the key must not be in the URL');
-      expect(request.headers['X-Goog-Api-Key'], 'KEY');
-      expect(request.headers['X-Goog-FieldMask'], isNotEmpty);
-      expect(request.headers['X-Android-Package'], 'com.example');
+        final request = requests.single;
+        expect(request.method, 'POST');
+        expect(
+          request.url.toString(),
+          'https://places.googleapis.com/v1/places:autocomplete',
+        );
+        expect(
+          request.url.queryParameters,
+          isEmpty,
+          reason: 'the key must not be in the URL',
+        );
+        expect(request.headers['X-Goog-Api-Key'], 'KEY');
+        expect(request.headers['X-Goog-FieldMask'], isNotEmpty);
+        expect(request.headers['X-Android-Package'], 'com.example');
 
-      final body = jsonDecode(request.body) as Map<String, dynamic>;
-      expect(body['input'], 'new york', reason: 'spaces stay spaces');
-      expect(body['sessionToken'], 'token');
-      expect(body['languageCode'], 'en');
-      expect(body['regionCode'], 'us');
-      expect(body['includedPrimaryTypes'], ['restaurant']);
-      expect(body['includedRegionCodes'], ['us']);
-      expect(body['origin'], {'latitude': 1.0, 'longitude': 2.0});
-      expect(body['locationBias'], {
-        'circle': {
-          'center': {'latitude': 40.7, 'longitude': -74.0},
-          'radius': 1000.0,
-        },
-      });
-      expect(body.containsKey('locationRestriction'), isFalse);
-    });
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['input'], 'new york', reason: 'spaces stay spaces');
+        expect(body['sessionToken'], 'token');
+        expect(body['languageCode'], 'en');
+        expect(body['regionCode'], 'us');
+        expect(body['includedPrimaryTypes'], ['restaurant']);
+        expect(body['includedRegionCodes'], ['us']);
+        expect(body['origin'], {'latitude': 1.0, 'longitude': 2.0});
+        expect(body['locationBias'], {
+          'circle': {
+            'center': {'latitude': 40.7, 'longitude': -74.0},
+            'radius': 1000.0,
+          },
+        });
+        expect(body.containsKey('locationRestriction'), isFalse);
+      },
+    );
 
     test('strictbounds with a radius restricts instead of biasing', () async {
       final requests = <http.Request>[];
@@ -91,51 +98,53 @@ void main() {
       expect(body.containsKey('locationBias'), isFalse);
     });
 
-    test('autocomplete parses predictions, startOffset defaults to 0',
-        () async {
-      final client = PlacesClient(
-        version: PlacesApiVersion.newApi,
-        httpClient: _client([], {
-          'suggestions': [
-            {
-              'placePrediction': {
-                'placeId': 'abc',
-                'text': {
-                  'text': 'Amoeba Music, Haight Street, San Francisco',
-                  'matches': [
-                    {'endOffset': 6},
-                  ],
-                },
-                'structuredFormat': {
-                  'mainText': {'text': 'Amoeba Music'},
-                  'secondaryText': {'text': 'Haight Street, San Francisco'},
+    test(
+      'autocomplete parses predictions, startOffset defaults to 0',
+      () async {
+        final client = PlacesClient(
+          version: PlacesApiVersion.newApi,
+          httpClient: _client([], {
+            'suggestions': [
+              {
+                'placePrediction': {
+                  'placeId': 'abc',
+                  'text': {
+                    'text': 'Amoeba Music, Haight Street, San Francisco',
+                    'matches': [
+                      {'endOffset': 6},
+                    ],
+                  },
+                  'structuredFormat': {
+                    'mainText': {'text': 'Amoeba Music'},
+                    'secondaryText': {'text': 'Haight Street, San Francisco'},
+                  },
                 },
               },
-            },
-            {
-              'queryPrediction': {
-                'text': {'text': 'amoeba near me'},
+              {
+                'queryPrediction': {
+                  'text': {'text': 'amoeba near me'},
+                },
               },
-            },
-          ],
-        }),
-      );
+            ],
+          }),
+        );
 
-      final items = await client.autocomplete(
-        'Amoeba',
-        parameters: const GoogleAPIParameters(),
-        sessionToken: 't',
-      );
+        final items = await client.autocomplete(
+          'Amoeba',
+          parameters: const GoogleAPIParameters(),
+          sessionToken: 't',
+        );
 
-      expect(items, hasLength(1), reason: 'query predictions are skipped');
-      final item = items.single;
-      expect(item.id, 'abc');
-      expect(item.text, 'Amoeba Music, Haight Street, San Francisco');
-      expect(item.offset, 0);
-      expect(item.length, 6);
-      expect(item.mainText, 'Amoeba Music');
-      expect(item.secondaryText, 'Haight Street, San Francisco');
-    });
+        expect(items, hasLength(1), reason: 'query predictions are skipped');
+        final item = items.single;
+        expect(item.id, 'abc');
+        expect(item.text, 'Amoeba Music, Haight Street, San Francisco');
+        expect(item.offset, 0);
+        expect(item.length, 6);
+        expect(item.mainText, 'Amoeba Music');
+        expect(item.secondaryText, 'Haight Street, San Francisco');
+      },
+    );
 
     test('an empty response means no results', () async {
       final client = PlacesClient(
@@ -152,73 +161,76 @@ void main() {
       expect(items, isEmpty);
     });
 
-    test('an error response throws GoogleApiException with its status',
-        () async {
-      final client = PlacesClient(
-        version: PlacesApiVersion.newApi,
-        httpClient: _client(
-          [],
-          {
+    test(
+      'an error response throws GoogleApiException with its status',
+      () async {
+        final client = PlacesClient(
+          version: PlacesApiVersion.newApi,
+          httpClient: _client([], {
             'error': {
               'code': 403,
               'message': 'Places API (New) has not been used in project',
               'status': 'PERMISSION_DENIED',
             },
-          },
-          status: 403,
-        ),
-      );
+          }, status: 403),
+        );
 
-      expect(
-        () => client.autocomplete(
-          'x',
-          parameters: const GoogleAPIParameters(),
-          sessionToken: 't',
-        ),
-        throwsA(
-          isA<GoogleApiException>()
-              .having((e) => e.status, 'status', 'PERMISSION_DENIED'),
-        ),
-      );
-    });
+        expect(
+          () => client.autocomplete(
+            'x',
+            parameters: const GoogleAPIParameters(),
+            sessionToken: 't',
+          ),
+          throwsA(
+            isA<GoogleApiException>().having(
+              (e) => e.status,
+              'status',
+              'PERMISSION_DENIED',
+            ),
+          ),
+        );
+      },
+    );
 
-    test('details asks only for the fields it needs and parses location',
-        () async {
-      final requests = <http.Request>[];
-      final client = PlacesClient(
-        version: PlacesApiVersion.newApi,
-        apiKey: 'KEY',
-        httpClient: _client(requests, {
-          'id': 'abc',
-          'location': {'latitude': 37.77, 'longitude': -122.43},
-        }),
-      );
+    test(
+      'details asks only for the fields it needs and parses location',
+      () async {
+        final requests = <http.Request>[];
+        final client = PlacesClient(
+          version: PlacesApiVersion.newApi,
+          apiKey: 'KEY',
+          httpClient: _client(requests, {
+            'id': 'abc',
+            'location': {'latitude': 37.77, 'longitude': -122.43},
+          }),
+        );
 
-      final latLng = await client.details(
-        'abc',
-        parameters: const GoogleAPIParameters(
-          region: 'us',
-          fields: ['formattedAddress'],
-        ),
-        sessionToken: 'token',
-        language: 'en',
-      );
+        final latLng = await client.details(
+          'abc',
+          parameters: const GoogleAPIParameters(
+            region: 'us',
+            fields: ['formattedAddress'],
+          ),
+          sessionToken: 'token',
+          language: 'en',
+        );
 
-      expect(latLng, const LatLng(37.77, -122.43));
+        expect(latLng, const LatLng(37.77, -122.43));
 
-      final request = requests.single;
-      expect(request.method, 'GET');
-      expect(request.url.path, '/v1/places/abc');
-      expect(request.url.queryParameters, {
-        'languageCode': 'en',
-        'regionCode': 'us',
-        'sessionToken': 'token',
-      });
-      expect(
-        request.headers['X-Goog-FieldMask'],
-        'id,location,formattedAddress',
-      );
-    });
+        final request = requests.single;
+        expect(request.method, 'GET');
+        expect(request.url.path, '/v1/places/abc');
+        expect(request.url.queryParameters, {
+          'languageCode': 'en',
+          'regionCode': 'us',
+          'sessionToken': 'token',
+        });
+        expect(
+          request.headers['X-Goog-FieldMask'],
+          'id,location,formattedAddress',
+        );
+      },
+    );
 
     test('nearby parses places and builds the icon URL', () async {
       final requests = <http.Request>[];
@@ -338,8 +350,11 @@ void main() {
       expect(
         () => client.nearby(const LatLng(0, 0), radius: 150),
         throwsA(
-          isA<GoogleApiException>()
-              .having((e) => e.status, 'status', 'REQUEST_DENIED'),
+          isA<GoogleApiException>().having(
+            (e) => e.status,
+            'status',
+            'REQUEST_DENIED',
+          ),
         ),
       );
     });

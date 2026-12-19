@@ -52,7 +52,8 @@ class SearchInputState extends State<SearchInput> {
   void initState() {
     super.initState();
     _ownsController = widget.editController == null;
-    editController = widget.editController ??
+    editController =
+        widget.editController ??
         TextEditingController(text: widget.inputConfig.initialValue ?? '');
     _lastText = editController.text;
     hasSearchEntry = _lastText.isNotEmpty;
@@ -149,7 +150,8 @@ class SearchInputState extends State<SearchInput> {
         isDense: config.isDense,
         // The skin draws the surface around the field, so the field itself
         // is only filled when a colour is set here or in the app's theme.
-        filled: config.filled ??
+        filled:
+            config.filled ??
             (config.fillColor != null || inputTheme.fillColor != null),
         fillColor: config.fillColor ?? inputTheme.fillColor,
         contentPadding: config.contentPadding,

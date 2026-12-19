@@ -21,8 +21,11 @@ class GeocodingResultGG {
       GeocodingResultGG(
         addressComponents: json["address_components"] == null
             ? []
-            : List<AddressComponentGG>.from(json["address_components"]!
-                .map((x) => AddressComponentGG.fromJson(x))),
+            : List<AddressComponentGG>.from(
+                json["address_components"]!.map(
+                  (x) => AddressComponentGG.fromJson(x),
+                ),
+              ),
         formattedAddress: json["formatted_address"],
         geometry: json["geometry"] == null
             ? null
@@ -37,13 +40,13 @@ class GeocodingResultGG {
       );
 
   Map<String, dynamic> toJson() => {
-        "address_components": addressComponents == null
-            ? []
-            : List<dynamic>.from(addressComponents!.map((x) => x.toJson())),
-        "formatted_address": formattedAddress,
-        "geometry": geometry?.toJson(),
-        "place_id": placeId,
-        "plus_code": plusCode?.toJson(),
-        "types": types == null ? [] : List<dynamic>.from(types!.map((x) => x)),
-      };
+    "address_components": addressComponents == null
+        ? []
+        : List<dynamic>.from(addressComponents!.map((x) => x.toJson())),
+    "formatted_address": formattedAddress,
+    "geometry": geometry?.toJson(),
+    "place_id": placeId,
+    "plus_code": plusCode?.toJson(),
+    "types": types == null ? [] : List<dynamic>.from(types!.map((x) => x)),
+  };
 }

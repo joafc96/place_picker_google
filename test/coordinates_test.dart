@@ -4,7 +4,10 @@ import 'package:place_picker_google/src/utils/coordinates.dart';
 
 void main() {
   test('reads coordinates separated by a comma or a space', () {
-    expect(parseCoordinates('29.3786, 47.9903'), const LatLng(29.3786, 47.9903));
+    expect(
+      parseCoordinates('29.3786, 47.9903'),
+      const LatLng(29.3786, 47.9903),
+    );
     expect(parseCoordinates(' -33.86 151.21 '), const LatLng(-33.86, 151.21));
   });
 

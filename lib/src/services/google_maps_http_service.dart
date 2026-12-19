@@ -31,8 +31,8 @@ abstract class GoogleMapsHTTPService {
     String? baseUrl,
     http.Client? httpClient,
     this._apiHeaders,
-  })  : _httpClient = httpClient ?? http.Client(),
-        _ownsHttpClient = httpClient == null {
+  }) : _httpClient = httpClient ?? http.Client(),
+       _ownsHttpClient = httpClient == null {
     var uri = kGMapsBaseUrl;
 
     if (baseUrl != null) {
@@ -43,8 +43,10 @@ abstract class GoogleMapsHTTPService {
   }
 
   @protected
-  Future<http.Response> doGet(String url,
-      {Map<String, String>? headers}) async {
+  Future<http.Response> doGet(
+    String url, {
+    Map<String, String>? headers,
+  }) async {
     return httpClient.get(Uri.parse(url), headers: headers);
   }
 
@@ -54,10 +56,7 @@ abstract class GoogleMapsHTTPService {
     String body, {
     Map<String, String>? headers,
   }) async {
-    final postHeaders = {
-      'Content-Type': 'application/json',
-      ...?headers,
-    };
+    final postHeaders = {'Content-Type': 'application/json', ...?headers};
     return httpClient.post(Uri.parse(url), body: body, headers: postHeaders);
   }
 

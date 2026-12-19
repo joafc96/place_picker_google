@@ -1,3 +1,11 @@
+## [1.0.1] - 2026-12-19
+
+### Fixed
+* pub.dev listed only iOS as a supported platform. The picker now imports geolocator's platform
+  interface instead of `package:geolocator`, whose main library exports a web only file, and loads
+  `pointer_interceptor` only on the web. Nothing changes at runtime.
+* Code formatted with `dart format`.
+
 ## [1.0.0] - 2026-12-19
 
 ### Breaking

@@ -130,7 +130,9 @@ class NewPlacesClient implements PlacesClient {
 
     final items = <AutoCompleteItem>[];
     for (final suggestion in suggestions) {
-      final prediction = suggestion is Map ? suggestion['placePrediction'] : null;
+      final prediction = suggestion is Map
+          ? suggestion['placePrediction']
+          : null;
       if (prediction is! Map) continue;
 
       final text = prediction['text'] as Map?;
@@ -216,9 +218,9 @@ class NewPlacesClient implements PlacesClient {
   void dispose() => service.dispose();
 
   static Map<String, double> _latLng(LatLng latLng) => {
-        'latitude': latLng.latitude,
-        'longitude': latLng.longitude,
-      };
+    'latitude': latLng.latitude,
+    'longitude': latLng.longitude,
+  };
 
   static LatLng? _parseLatLng(dynamic location) {
     if (location is! Map) return null;
@@ -316,13 +318,16 @@ class LegacyPlacesClient implements PlacesClient {
         sessionToken: sessionToken,
         // Without fields Google bills for every field. The picker needs only
         // the geometry.
-        fields: parameters.fields.isEmpty ? const ['geometry'] : parameters.fields,
+        fields: parameters.fields.isEmpty
+            ? const ['geometry']
+            : parameters.fields,
         language: language,
         region: parameters.region,
       ),
     );
 
-    final location = ((json['result'] as Map?)?['geometry'] as Map?)?['location'];
+    final location =
+        ((json['result'] as Map?)?['geometry'] as Map?)?['location'];
     if (location is! Map) return null;
     final lat = location['lat'];
     final lng = location['lng'];

@@ -9,17 +9,11 @@ class AddressComponent {
   ///a long_name of "Alaska" and a short_name of "AK" using the 2-letter postal abbreviation.
   final String? shortName;
 
-  const AddressComponent({
-    this.longName,
-    this.shortName,
-  });
+  const AddressComponent({this.longName, this.shortName});
 
   /// Converts an AddressComponent object to a Map (for JSON serialization).
   Map<String, dynamic> toJson() {
-    return {
-      'long_name': longName,
-      'short_name': shortName,
-    };
+    return {'long_name': longName, 'short_name': shortName};
   }
 
   /// Converts a Map (from JSON) into an AddressComponent object.

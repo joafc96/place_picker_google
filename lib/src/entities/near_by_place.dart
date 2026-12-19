@@ -28,20 +28,20 @@ class NearbyPlace {
   });
 
   factory NearbyPlace.fromJson(Map<String, dynamic> json) => NearbyPlace(
-        name: json["name"],
-        icon: json["icon"],
-        iconBackgroundColor: json["iconBackgroundColor"],
-        latLng: _latLngFromJson(json["latLng"]),
-      );
+    name: json["name"],
+    icon: json["icon"],
+    iconBackgroundColor: json["iconBackgroundColor"],
+    latLng: _latLngFromJson(json["latLng"]),
+  );
 
   Map<String, dynamic> toJson() => {
-        "name": name,
-        "icon": icon,
-        "iconBackgroundColor": iconBackgroundColor,
-        "latLng": latLng != null
-            ? {'lat': latLng!.latitude, 'lng': latLng!.longitude}
-            : null,
-      };
+    "name": name,
+    "icon": icon,
+    "iconBackgroundColor": iconBackgroundColor,
+    "latLng": latLng != null
+        ? {'lat': latLng!.latitude, 'lng': latLng!.longitude}
+        : null,
+  };
 
   static LatLng? _latLngFromJson(dynamic value) {
     if (value is LatLng) return value;
