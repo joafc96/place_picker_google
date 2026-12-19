@@ -19,4 +19,13 @@ class AutoCompleteItem {
 
   /// Length of matched part of the [text]
   int? length;
+
+  AutoCompleteItem({
+    this.id,
+    this.text,
+    this.mainText,
+    this.secondaryText,
+    this.offset,
+    this.length,
+  });
 }

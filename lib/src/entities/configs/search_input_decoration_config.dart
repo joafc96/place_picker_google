@@ -1,5 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
+/// Look of the search field.
+///
+/// [border] and [fillColor] fall back to the app's [InputDecorationTheme]
+/// when left null, so a `Theme` around the picker can style the field.
 class SearchInputDecorationConfig {
   final Widget? label;
   final String? labelText;
@@ -35,11 +39,29 @@ class SearchInputDecorationConfig {
   final InputBorder? border;
 
   final bool? isDense;
-  final bool filled;
+
+  /// Whether the field is filled. Defaults to filled only when a fill
+  /// colour is set here or in the app's [InputDecorationTheme], since the
+  /// picker's platform look draws the surface around the field.
+  final bool? filled;
+
+  /// Fill color. Falls back to the app's [InputDecorationTheme.fillColor],
+  /// then the theme's canvas color.
   final Color? fillColor;
   final EdgeInsetsGeometry? contentPadding;
   final bool enabled;
   final BoxConstraints? constraints;
+
+  /// Shadow depth around the search field. Helps the field stand out from
+  /// the map. `0` draws no shadow.
+  final double elevation;
+
+  /// Color of the shadow drawn when [elevation] is above `0`.
+  final Color? shadowColor;
+
+  /// Corner radius of the shadow drawn when [elevation] is above `0`.
+  /// Match it to the radius of your [border].
+  final BorderRadius? borderRadius;
 
   const SearchInputDecorationConfig({
     this.label,
@@ -70,10 +92,13 @@ class SearchInputDecorationConfig {
     this.enabledBorder,
     this.border,
     this.isDense,
-    this.filled = true,
+    this.filled,
     this.fillColor,
     this.contentPadding,
     this.enabled = true,
     this.constraints,
+    this.elevation = 0,
+    this.shadowColor,
+    this.borderRadius,
   });
 }

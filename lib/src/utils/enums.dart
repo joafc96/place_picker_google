@@ -1,15 +1,3 @@
-enum AddressComponentTypes {
-  plusCode,
-  locality,
-  subLocality,
-  subLocality1,
-  subLocality2,
-  postalCode,
-  country,
-  administrativeAreaLevel1,
-  administrativeAreaLevel2,
-}
-
 enum PinState {
   preparing,
   idle,
@@ -21,48 +9,31 @@ enum SearchingState {
   searching,
 }
 
-enum PlacesAutocompleteStatus {
-  ok(status: "OK"),
-  zeroResults(status: "ZERO_RESULTS"),
-  invalidRequest(status: "INVALID_REQUEST"),
-  overQueryLimit(status: "OVER_QUERY_LIMIT"),
-  requestDenied(status: "REQUEST_DENIED"),
-  unknownError(status: "UNKNOWN_ERROR");
+/// Which Google Places web service the picker calls for autocomplete,
+/// place details and nearby places.
+enum PlacesApiVersion {
+  /// Places API (New) at `https://places.googleapis.com/v1/`.
+  ///
+  /// Enable "Places API (New)" for your API key.
+  newApi,
 
-  const PlacesAutocompleteStatus({
-    required this.status,
-  });
-
-  final String status;
+  /// Places API (Legacy) at `https://maps.googleapis.com/maps/api/place/`.
+  ///
+  /// Google no longer lets new Cloud projects enable it. Use it only if your
+  /// project already has it enabled and you are not ready to switch yet.
+  legacy,
 }
 
-enum PlacesDetailsStatus {
-  ok(status: "OK"),
-  zeroResults(status: "ZERO_RESULTS"),
-  notFound(status: "NOT_FOUND"),
-  invalidRequest(status: "INVALID_REQUEST"),
-  overQueryLimit(status: "OVER_QUERY_LIMIT"),
-  requestDenied(status: "REQUEST_DENIED"),
-  unknownError(status: "UNKNOWN_ERROR");
+/// Which platform look the picker draws.
+enum PickerStyle {
+  /// Follows the platform: [cupertino] on iOS and macOS, [material]
+  /// everywhere else. Reads `Theme.of(context).platform`, so a theme's
+  /// platform override applies.
+  adaptive,
 
-  const PlacesDetailsStatus({
-    required this.status,
-  });
+  /// Feels like Apple Maps: blurred materials, a sheet with a grabber.
+  cupertino,
 
-  final String status;
-}
-
-enum NearbySearchStatus {
-  ok(status: "OK"),
-  zeroResults(status: "ZERO_RESULTS"),
-  invalidRequest(status: "INVALID_REQUEST"),
-  overQueryLimit(status: "OVER_QUERY_LIMIT"),
-  requestDenied(status: "REQUEST_DENIED"),
-  unknownError(status: "UNKNOWN_ERROR");
-
-  const NearbySearchStatus({
-    required this.status,
-  });
-
-  final String status;
+  /// Feels like Google Maps: Material 3, pill search bar, rounded sheet.
+  material,
 }

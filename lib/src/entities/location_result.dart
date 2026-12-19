@@ -132,76 +132,53 @@ class LocationResult {
 
   /// Converts a Map (from JSON) into LocationResult object.
   factory LocationResult.fromJson(Map<String, dynamic> json) {
+    AddressComponent? component(String key) {
+      final value = json[key];
+      return value is Map
+          ? AddressComponent.fromJson(Map<String, dynamic>.from(value))
+          : null;
+    }
+
+    final latLng = json['latLng'];
+    final nearbyPlace = json['nearbyPlace'];
+    final political = json['political'];
+
     return LocationResult(
       name: json['name'],
-      latLng: json['latLng'] != null
-          ? LatLng(json['latLng']['lat'], json['latLng']['lng'])
+      latLng: latLng is Map
+          ? LatLng(
+              (latLng['lat'] as num).toDouble(),
+              (latLng['lng'] as num).toDouble(),
+            )
           : null,
       placeId: json['placeId'],
       formattedAddress: json['formattedAddress'],
-      nearbyPlace: json['nearbyPlace'] != null
-          ? NearbyPlace.fromJson(json['nearbyPlace'])
+      nearbyPlace: nearbyPlace is Map
+          ? NearbyPlace.fromJson(Map<String, dynamic>.from(nearbyPlace))
           : null,
-      postalCode: json['postalCode'] != null
-          ? AddressComponent.fromJson(json['postalCode'])
-          : null,
-      route: json['route'] != null
-          ? AddressComponent.fromJson(json['route'])
-          : null,
-      streetNumber: json['streetNumber'] != null
-          ? AddressComponent.fromJson(json['streetNumber'])
-          : null,
-      plusCode: json['plusCode'] != null
-          ? AddressComponent.fromJson(json['plusCode'])
-          : null,
-      country: json['country'] != null
-          ? AddressComponent.fromJson(json['country'])
-          : null,
-      locality: json['locality'] != null
-          ? AddressComponent.fromJson(json['locality'])
-          : null,
-      administrativeAreaLevel1: json['administrativeAreaLevel1'] != null
-          ? AddressComponent.fromJson(json['administrativeAreaLevel1'])
-          : null,
-      administrativeAreaLevel2: json['administrativeAreaLevel2'] != null
-          ? AddressComponent.fromJson(json['administrativeAreaLevel2'])
-          : null,
-      administrativeAreaLevel3: json['administrativeAreaLevel3'] != null
-          ? AddressComponent.fromJson(json['administrativeAreaLevel3'])
-          : null,
-      administrativeAreaLevel4: json['administrativeAreaLevel4'] != null
-          ? AddressComponent.fromJson(json['administrativeAreaLevel4'])
-          : null,
-      administrativeAreaLevel5: json['administrativeAreaLevel5'] != null
-          ? AddressComponent.fromJson(json['administrativeAreaLevel5'])
-          : null,
-      administrativeAreaLevel6: json['administrativeAreaLevel6'] != null
-          ? AddressComponent.fromJson(json['administrativeAreaLevel6'])
-          : null,
-      administrativeAreaLevel7: json['administrativeAreaLevel7'] != null
-          ? AddressComponent.fromJson(json['administrativeAreaLevel7'])
-          : null,
-      subLocalityLevel1: json['subLocalityLevel1'] != null
-          ? AddressComponent.fromJson(json['subLocalityLevel1'])
-          : null,
-      subLocalityLevel2: json['subLocalityLevel2'] != null
-          ? AddressComponent.fromJson(json['subLocalityLevel2'])
-          : null,
-      subLocalityLevel3: json['subLocalityLevel3'] != null
-          ? AddressComponent.fromJson(json['subLocalityLevel3'])
-          : null,
-      subLocalityLevel4: json['subLocalityLevel4'] != null
-          ? AddressComponent.fromJson(json['subLocalityLevel4'])
-          : null,
-      subLocalityLevel5: json['subLocalityLevel5'] != null
-          ? AddressComponent.fromJson(json['subLocalityLevel5'])
-          : null,
-      political: json['political'] != null
-          ? List<AddressComponent>.from(
-              json['political']!.map(
-                (x) => x.toJson(),
-              ),
-            )
+      postalCode: component('postalCode'),
+      route: component('route'),
+      streetNumber: component('streetNumber'),
+      plusCode: component('plusCode'),
+      country: component('country'),
+      locality: component('locality'),
+      administrativeAreaLevel1: component('administrativeAreaLevel1'),
+      administrativeAreaLevel2: component('administrativeAreaLevel2'),
+      administrativeAreaLevel3: component('administrativeAreaLevel3'),
+      administrativeAreaLevel4: component('administrativeAreaLevel4'),
+      administrativeAreaLevel5: component('administrativeAreaLevel5'),
+      administrativeAreaLevel6: component('administrativeAreaLevel6'),
+      administrativeAreaLevel7: component('administrativeAreaLevel7'),
+      subLocalityLevel1: component('subLocalityLevel1'),
+      subLocalityLevel2: component('subLocalityLevel2'),
+      subLocalityLevel3: component('subLocalityLevel3'),
+      subLocalityLevel4: component('subLocalityLevel4'),
+      subLocalityLevel5: component('subLocalityLevel5'),
+      political: political is List
+          ? [
+              for (final item in political.whereType<Map>())
+                AddressComponent.fromJson(Map<String, dynamic>.from(item)),
+            ]
           : [],
     );
   }

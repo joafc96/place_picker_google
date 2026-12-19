@@ -1,17 +1,24 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:place_picker_google/src/widgets/index.dart';
+import 'package:place_picker_google/src/widgets/skeleton.dart';
 import 'package:place_picker_google/src/entities/index.dart';
 
 class NearbyPlaces extends StatelessWidget {
   final List<NearbyPlace> nearbyPlaces;
-  final Function(NearbyPlace)? onNearbyPlaceClicked;
+  final ValueChanged<NearbyPlace>? onNearbyPlaceClicked;
 
   /// Text to display nearby place
   final String? nearbyPlaceText;
 
   final TextStyle? nearbyPlaceItemStyle;
   final TextStyle? nearbyPlaceStyle;
+
+  /// True while the places are loading: placeholder rows show instead.
+  final bool isLoading;
+
+  /// What a screen reader announces while [isLoading].
+  final String loadingLabel;
 
   const NearbyPlaces({
     super.key,
@@ -20,12 +27,13 @@ class NearbyPlaces extends StatelessWidget {
     this.onNearbyPlaceClicked,
     this.nearbyPlaceStyle,
     this.nearbyPlaceItemStyle,
+    this.isLoading = false,
+    this.loadingLabel = 'Finding place...',
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Theme.of(context).canvasColor,
+    return SizedBox(
       height: MediaQuery.sizeOf(context).height / 3.5,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -43,21 +51,32 @@ class NearbyPlaces extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: nearbyPlaces
-                  .map(
-                    (it) => NearbyPlaceItem(
-                      nearbyPlace: it,
-                      onTap: () {
-                        if (it.latLng != null && it.name != null) {
-                          onNearbyPlaceClicked?.call(it);
-                        }
-                      },
-                      nearbyPlaceStyle: nearbyPlaceItemStyle,
+            child: isLoading
+                ? SingleChildScrollView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    child: RowsSkeleton(
+                      label: loadingLabel,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 10,
+                      ),
                     ),
                   )
-                  .toList(),
+                : ListView.builder(
+              padding: EdgeInsets.zero,
+              itemCount: nearbyPlaces.length,
+              itemBuilder: (context, index) {
+                final place = nearbyPlaces[index];
+                return NearbyPlaceItem(
+                  nearbyPlace: place,
+                  onTap: () {
+                    if (place.latLng != null && place.name != null) {
+                      onNearbyPlaceClicked?.call(place);
+                    }
+                  },
+                  nearbyPlaceStyle: nearbyPlaceItemStyle,
+                );
+              },
             ),
           ),
         ],

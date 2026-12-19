@@ -1,16 +1,27 @@
-# example
+# place_picker_google example
 
-A new Flutter project.
+A screen with a button that opens `PlacePicker`.
 
-## Getting Started
+## Running it
 
-This project is a starting point for a Flutter application.
+1. Create `example/.env` (it is gitignored) with your Google Maps keys:
 
-A few resources to get you started if this is your first Flutter project:
+   ```
+   GOOGLE_MAPS_API_KEY_ANDROID=your-android-key
+   GOOGLE_MAPS_API_KEY_IOS=your-ios-key
+   ```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+   Add `GOOGLE_MAPS_API_KEY_WEB=your-web-key` to run on the web.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+2. Run with the keys passed to Dart:
+
+   ```
+   flutter run --dart-define-from-file=.env
+   ```
+
+   In Android Studio or IntelliJ, open the repository root and pick the shared **example** run
+   configuration (from `.run/example.run.xml`), which already passes it. In VS Code, add it to
+   `toolArgs` in `.vscode/launch.json`.
+
+The same file feeds the native side too: the Android build reads it in `android/app/build.gradle.kts`,
+and iOS includes it from `ios/Flutter/Debug.xcconfig` and `Release.xcconfig` for `Info.plist`.

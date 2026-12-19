@@ -1,2 +1,4 @@
-#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
+// Google Maps keys from example/.env (gitignored). Its KEY=value lines are
+// valid build settings, so Info.plist can read GOOGLE_MAPS_API_KEY_IOS.
+#include? "../../.env"

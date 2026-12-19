@@ -1,20 +1,21 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:http/http.dart' as http;
-import 'package:geocoding/geocoding.dart' as geocoding;
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import 'package:place_picker_google/place_picker_google.dart';
-import 'package:place_picker_google/src/entities/google/index.dart';
 import 'package:place_picker_google/src/services/index.dart';
 import 'package:place_picker_google/src/utils/index.dart';
+import 'package:place_picker_google/src/widgets/picker_message.dart';
+import 'package:place_picker_google/src/widgets/skeleton.dart';
+import 'package:place_picker_google/src/widgets/skin/measure_size.dart';
+import 'package:place_picker_google/src/widgets/skin/picker_motion.dart';
+import 'package:place_picker_google/src/widgets/skin/picker_skin.dart';
 
 typedef SelectedPlaceWidgetBuilder = Widget Function(
   BuildContext context,
@@ -32,11 +33,12 @@ typedef BackWidgetBuilder = Widget Function(
 );
 
 /// Google place picker widget made with map widget from
-/// [google_maps_flutter](https://github.com/flutter/plugins/tree/master/packages/google_maps_flutter)
-/// and other API calls to [Google Places API](https://developers.google.com/places/web-service/intro)
+/// [google_maps_flutter](https://pub.dev/packages/google_maps_flutter)
+/// and calls to [Places API (New)](https://developers.google.com/maps/documentation/places/web-service/op-overview).
 ///
-/// API key provided should have `Maps SDK for Android`,
-/// `Maps SDK for iOS` and `Places API`  enabled for it
+/// The API key should have `Maps SDK for Android`, `Maps SDK for iOS`,
+/// `Places API (New)` and `Geocoding API` enabled. Set [placesApiVersion] to
+/// [PlacesApiVersion.legacy] if your project still uses the legacy Places API.
 class PlacePicker extends StatefulWidget {
   static const LatLng defaultLocation = LatLng(37.4219983, -122.084);
 
@@ -44,13 +46,30 @@ class PlacePicker extends StatefulWidget {
   /// [here](https://cloud.google.com/maps-platform/)
   final String apiKey;
 
-  /// Maps base url
+  /// Base url of the Geocoding API, and of the Places API when
+  /// [placesApiVersion] is [PlacesApiVersion.legacy].
   final String? mapsBaseUrl;
 
-  /// Maps http client
+  /// Which Places web service to call. Defaults to [PlacesApiVersion.newApi].
+  ///
+  /// Google no longer lets new Cloud projects enable the legacy Places API.
+  final PlacesApiVersion placesApiVersion;
+
+  /// Base url of Places API (New). Defaults to
+  /// `https://places.googleapis.com/v1/`. Point it at your own proxy if you
+  /// don't want the API key in the app.
+  final String? placesBaseUrl;
+
+  /// HTTP client used for Places and Geocoding requests. When given, the
+  /// picker does not close it.
   final http.Client? mapsHttpClient;
 
-  /// Maps api headers
+  /// Extra headers sent with Places and Geocoding requests.
+  ///
+  /// Use it with an API key restricted to your app: send `X-Android-Package`
+  /// and `X-Android-Cert` on Android, or `X-Ios-Bundle-Identifier` on iOS.
+  /// The [google_api_headers](https://pub.dev/packages/google_api_headers)
+  /// package builds them for you.
   final Map<String, String>? mapsApiHeaders;
 
   /// Callback method for when the map is ready to be used.
@@ -76,6 +95,13 @@ class PlacePicker extends StatefulWidget {
   /// Callback with `LocationResult` for when user clicks the confirm button
   final ValueChanged<LocationResult>? onPlacePicked;
 
+  /// Called when a lookup fails: search, place details, nearby places or
+  /// reverse geocoding. Google's errors arrive as a [GoogleApiException],
+  /// whose status says why (e.g. `REQUEST_DENIED` for a key that is wrong,
+  /// restricted, or lacks the API). Without it, a failure only shows as
+  /// "No results found".
+  final ValueChanged<Object>? onError;
+
   /// Search Input
   final bool showSearchInput;
   final SearchInputConfig searchInputConfig;
@@ -87,13 +113,20 @@ class PlacePicker extends StatefulWidget {
   final bool enableNearbyPlaces;
 
   /// Selected Place
-  @Deprecated("Use SelectedPlaceConfig.locationNameStyle from 0.0.15")
-  final TextStyle? selectedLocationNameStyle;
-  @Deprecated("Use SelectedPlaceConfig.formattedAddressStyle from 0.0.15")
-  final TextStyle? selectedFormattedAddressStyle;
-  @Deprecated("Use SelectedPlaceConfig.actionButtonText from 0.0.15")
-  final Widget? selectedActionButtonChild;
   final SelectedPlaceConfig selectedPlaceConfig;
+
+  /// The platform look: Apple Maps like on iOS and Google Maps like on
+  /// Android by default. Force one with [PickerStyle.cupertino] or
+  /// [PickerStyle.material].
+  final PickerStyle style;
+
+  /// Hide the selected place and nearby places panels while the keyboard is
+  /// open, so they are not covered by it. Defaults to true.
+  final bool hideBottomPanelsWhenKeyboardOpen;
+
+  /// Let users type coordinates such as `29.3786, 47.9903` into the search
+  /// field to jump to that point. Defaults to true.
+  final bool enableCoordinateSearch;
 
   /// Builder method for selected place widget
   final SelectedPlaceWidgetBuilder? selectedPlaceWidgetBuilder;
@@ -140,6 +173,8 @@ class PlacePicker extends StatefulWidget {
   final MyLocationFABConfig myLocationFABConfig;
 
   /// The elevation provided for the autocomplete overlay.
+  @Deprecated('The suggestions panel follows the platform look now, '
+      'shadow included. Will be removed in 2.0.0.')
   final double autoCompleteOverlayElevation;
 
   /// Whether to set the selection to tappable or scrollable
@@ -154,11 +189,6 @@ class PlacePicker extends StatefulWidget {
 
   /// Builder method for back button widget
   final BackWidgetBuilder? backWidgetBuilder;
-
-  /// Radius in meters to narrow down the autocomplete places search results
-  /// according to the current location
-  @Deprecated("Use GoogleAPIParameters.radius from 0.0.17")
-  final num? autocompletePlacesSearchRadius;
 
   /// True if the map view should respond to rotate gestures.
   final bool rotateGesturesEnabled;
@@ -208,6 +238,10 @@ class PlacePicker extends StatefulWidget {
   ///
   /// See https://developers.google.com/maps/documentation/get-map-id
   /// for more details.
+  final String? mapId;
+
+  /// Use [mapId] instead.
+  @Deprecated('Use mapId instead. Will be removed in 2.0.0.')
   final String? cloudMapId;
 
   /// Called every time a [GoogleMap] is long pressed.
@@ -245,7 +279,7 @@ class PlacePicker extends StatefulWidget {
   final CameraTargetBounds cameraTargetBounds;
 
   /// Configuration for Google Maps Places and Geocoding API requests,
-  /// including language, region, bounds, and whether to use free local geocoding.
+  /// including language, region, radius and bounds.
   final GoogleAPIParameters googleAPIParameters;
 
   /// Use free place-marks service from geocoding package to get address from coordinates,
@@ -256,11 +290,14 @@ class PlacePicker extends StatefulWidget {
     super.key,
     required this.apiKey,
     this.mapsBaseUrl = 'https://maps.googleapis.com/maps/api/',
+    this.placesApiVersion = PlacesApiVersion.newApi,
+    this.placesBaseUrl,
     this.mapsApiHeaders,
     this.mapsHttpClient,
     this.onMapCreated,
     this.initialLocation,
     this.onPlacePicked,
+    this.onError,
     this.mapType = MapType.normal,
     this.minMaxZoomPreference = const MinMaxZoomPreference(0, 16.0),
     this.localizationConfig = const LocalizationConfig.init(),
@@ -270,17 +307,16 @@ class PlacePicker extends StatefulWidget {
     this.enableNearbyPlaces = true,
     this.nearbyPlaceItemStyle,
     this.nearbyPlaceStyle,
-    this.selectedLocationNameStyle,
-    this.selectedFormattedAddressStyle,
     this.selectedPlaceWidgetBuilder,
-    this.selectedActionButtonChild,
-    this.selectedPlaceConfig = const SelectedPlaceConfig.init(),
+    this.selectedPlaceConfig = const SelectedPlaceConfig(),
+    this.style = PickerStyle.adaptive,
+    this.hideBottomPanelsWhenKeyboardOpen = true,
+    this.enableCoordinateSearch = true,
     this.myLocationFABConfig = const MyLocationFABConfig(),
     this.autoCompleteOverlayElevation = 0,
     this.usePinPointingSearch = false,
     this.pinPointingDebounceDuration = 500,
     this.pinPointingPinWidgetBuilder,
-    this.autocompletePlacesSearchRadius,
     this.rotateGesturesEnabled = true,
     this.scrollGesturesEnabled = true,
     this.zoomControlsEnabled = true,
@@ -296,7 +332,8 @@ class PlacePicker extends StatefulWidget {
     this.buildingsEnabled = true,
     this.indoorViewEnabled = false,
     this.trafficEnabled = false,
-    this.cloudMapId,
+    this.mapId,
+    @Deprecated('Use mapId instead. Will be removed in 2.0.0.') this.cloudMapId,
     this.onLongPress,
     this.polygons = const <Polygon>{},
     this.polylines = const <Polyline>{},
@@ -314,30 +351,46 @@ class PlacePicker extends StatefulWidget {
   State<StatefulWidget> createState() => PlacePickerState();
 }
 
+
 /// Place picker state
-class PlacePickerState extends State<PlacePicker>
-    with TickerProviderStateMixin {
+class PlacePickerState extends State<PlacePicker> with WidgetsBindingObserver {
   /// Map Controller Completer
   final Completer<GoogleMapController> mapController = Completer();
 
-  /// Google Place Picker Service
-  late final googleMapsPlacesService = GoogleMapsPlacesService(
+  /// Autocomplete, place details and nearby places, for the chosen API.
+  late final PlacesClient _placesClient = PlacesClient(
+    version: widget.placesApiVersion,
     apiKey: widget.apiKey,
-    baseUrl: widget.mapsBaseUrl,
+    baseUrl: widget.placesApiVersion == PlacesApiVersion.newApi
+        ? widget.placesBaseUrl
+        : widget.mapsBaseUrl,
     httpClient: widget.mapsHttpClient,
     apiHeaders: widget.mapsApiHeaders,
   );
 
-  /// Google Common Service
-  late final googleCommonService = GoogleMapsCommonService(
-    apiKey: widget.apiKey,
-    baseUrl: widget.mapsBaseUrl,
-    httpClient: widget.mapsHttpClient,
-    apiHeaders: widget.mapsApiHeaders,
-  );
+  /// Turns a point into addresses: the device's geocoder when
+  /// [PlacePicker.useFreeGeocoding] is on, Google's otherwise.
+  late final ReverseGeocoder _reverseGeocoder = widget.useFreeGeocoding
+      ? DeviceReverseGeocoder()
+      : GoogleReverseGeocoder(
+          GoogleGeocodingService(
+            apiKey: widget.apiKey,
+            baseUrl: widget.mapsBaseUrl,
+            httpClient: widget.mapsHttpClient,
+            apiHeaders: widget.mapsApiHeaders,
+          ),
+          language: () => _language,
+          region: widget.googleAPIParameters.region,
+        );
 
-  /// Focus node to help with keyboard dismissal
-  late final FocusNode? _focusNode;
+  /// The user's own position, for the first camera and "locate me".
+  final DeviceLocation _deviceLocation = const DeviceLocation();
+
+  /// Focus node of the search input
+  late final FocusNode _focusNode;
+
+  /// True when the picker created [_focusNode] and so must dispose it.
+  late final bool _ownsFocusNode;
 
   /// Controller for the search input
   late final TextEditingController _searchController =
@@ -355,16 +408,14 @@ class PlacePickerState extends State<PlacePicker>
   /// GeoCoding result returned after user completes selection
   LocationResult? _geocodingResult;
 
-  /// GeoCoding results list for further use
-  late final List<LocationResult> _geocodingResultList = [];
-
   /// Overlay to display autocomplete suggestions
   OverlayEntry? _suggestionsOverlayEntry;
 
   /// List to populate nearby places from places api
   List<NearbyPlace> nearbyPlaces = [];
 
-  /// Session token required for autocomplete API call
+  /// Session token for autocomplete. Renewed after each place details call,
+  /// which ends Google's billing session.
   String sessionToken = Uuid().generateV4();
 
   /// To find the render box of search input
@@ -390,6 +441,42 @@ class PlacePickerState extends State<PlacePicker>
   /// simple getter to check whether searchingState is searching
   bool get isSearching => _searchingState == SearchingState.searching;
 
+  /// True while the on-screen keyboard is open.
+  bool _keyboardVisible = false;
+
+  /// True while the search field has focus.
+  bool _searchFocused = false;
+
+  /// True while "locate me" waits for the device's position.
+  bool _locating = false;
+
+  /// How the last address lookup went.
+  _AddressStatus _addressStatus = _AddressStatus.pending;
+
+  /// The spot last looked up, so a failed lookup can be tried again.
+  ({LatLng latLng, AutoCompleteItem? item})? _lastLookup;
+
+  /// Why the picker could not use the device's position, if it couldn't.
+  _LocationNotice? _locationNotice;
+
+  /// True while nearby places load.
+  bool _nearbyLoading = false;
+
+  /// Height of the sheet drawn over the bottom of the map. The map is padded
+  /// by it, so its centre, and the pin, sit in the part left visible.
+  double _sheetHeight = 0;
+
+  /// The platform look, from [PlacePicker.style] and the theme's platform.
+  PickerSkin get _skin =>
+      PickerSkin.resolve(widget.style, Theme.of(context).platform);
+
+  /// True when the bottom sheet is shown: it hides while the keyboard is up.
+  bool get _showsSheet =>
+      !(widget.hideBottomPanelsWhenKeyboardOpen && _keyboardVisible);
+
+  /// How much of the map, from the bottom, the sheet covers.
+  double get _sheetInset => _showsSheet ? _sheetHeight : 0;
+
   /// To prevent infinite loop
   /// The onCameraIdle callback in Google Maps Flutter for Android,
   /// can be triggered infinitely if there is some unintended feedback loop in the code.
@@ -402,6 +489,20 @@ class PlacePickerState extends State<PlacePicker>
   /// The selected nearby place if enabled.
   NearbyPlace? selectedNearbyPlace;
 
+  /// Where the map opens: the caller's location, else the user's, else
+  /// [PlacePicker.defaultLocation].
+  LatLng get _startLocation =>
+      widget.initialLocation ?? _currentLocation ?? PlacePicker.defaultLocation;
+
+  /// Session token sent to Google: the caller's, or the picker's own.
+  String get _sessionToken =>
+      widget.googleAPIParameters.sessionToken ?? sessionToken;
+
+  /// Language for Google results: the caller's, or the app's locale.
+  String? get _language =>
+      widget.googleAPIParameters.language ??
+      Localizations.maybeLocaleOf(context)?.languageCode;
+
   @override
   void setState(fn) {
     if (mounted) {
@@ -411,85 +512,150 @@ class PlacePickerState extends State<PlacePicker>
 
   @override
   void initState() {
-    _focusNode = widget.searchInputConfig.focusNode ?? FocusNode();
-    _initializePositionAndMarkers();
     super.initState();
+    _ownsFocusNode = widget.searchInputConfig.focusNode == null;
+    _focusNode = widget.searchInputConfig.focusNode ?? FocusNode();
+    WidgetsBinding.instance.addObserver(this);
+    _focusNode.addListener(_onSearchFocusChange);
+    _initializePositionAndMarkers();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _focusNode.removeListener(_onSearchFocusChange);
+    _debounce?.cancel();
     _hideOverlay();
-    _focusNode?.dispose();
+    if (_ownsFocusNode) _focusNode.dispose();
+    _searchController.dispose();
+    _placesClient.dispose();
+    _reverseGeocoder.dispose();
     super.dispose();
   }
 
-  void _initializePositionAndMarkers() async {
-    try {
-      final LatLng position =
-          widget.initialLocation ?? await _getCurrentLocation();
-
-      if (mounted) {
-        setState(() {
-          _currentLocation = position;
-
-          if (!widget.usePinPointingSearch && widget.initialLocation != null) {
-            markers.add(
-              Marker(
-                position: widget.initialLocation!,
-                markerId: const MarkerId("selected-location"),
-              ),
-            );
-          }
-
-          _canLoadMap = true;
-        });
-      }
-    } catch (e) {
-      if (e is LocationServiceDisabledException && mounted) {
-        Navigator.of(context).pop();
-      } else {
-        setState(() {
-          _canLoadMap = true;
-        });
-      }
-      debugPrint(e.toString());
+  void _onSearchFocusChange() {
+    if (_searchFocused != _focusNode.hasFocus) {
+      setState(() => _searchFocused = _focusNode.hasFocus);
     }
   }
 
-  /// Method to hide the suggestions overlay
+  @override
+  void didChangeMetrics() {
+    final view = View.maybeOf(context);
+    if (view == null) return;
+    final visible = view.viewInsets.bottom > 0;
+    if (visible != _keyboardVisible) {
+      setState(() => _keyboardVisible = visible);
+    }
+  }
+
+  Future<void> _initializePositionAndMarkers() async {
+    final position = widget.initialLocation ?? await _userPosition();
+    if (!mounted) return;
+
+    setState(() {
+      _currentLocation = position;
+
+      if (!widget.usePinPointingSearch && widget.initialLocation != null) {
+        markers.add(
+          Marker(
+            position: widget.initialLocation!,
+            markerId: const MarkerId("selected-location"),
+          ),
+        );
+      }
+
+      _canLoadMap = true;
+    });
+  }
+
+  /// The user's position, or null when it can't be read.
+  ///
+  /// With location services off, offers to turn them on first.
+  Future<LatLng?> _userPosition() async {
+    final lookup = await _deviceLocation.locate();
+    if (!mounted) return null;
+    setState(() {
+      _locationNotice = switch (lookup) {
+        LocationDenied() => _LocationNotice.denied,
+        LocationUnknown() => _LocationNotice.unknown,
+        Located() || ServicesOff() => null,
+      };
+    });
+    switch (lookup) {
+      case Located(:final latLng):
+        return latLng;
+      case ServicesOff():
+        await _offerLocationSettings();
+        return null;
+      case LocationDenied():
+      case LocationUnknown():
+        return null;
+    }
+  }
+
+  /// Asks the user to turn location services on. The picker closes when they
+  /// agree, because they leave the app for the settings.
+  Future<void> _offerLocationSettings() async {
+    if (!mounted) return;
+    final texts = widget.localizationConfig;
+    final agreed = await _skin.confirm(
+          context,
+          title: texts.locationDisabledTitle,
+          // iOS can't open the location settings for the user, so its
+          // message says where to go.
+          message: PlatformInfo.isiOS
+              ? texts.locationDisabledMessageIOS
+              : texts.locationDisabledMessage,
+          cancel: texts.cancel,
+          ok: texts.ok,
+        ) ??
+        false;
+    if (!agreed) return;
+    if (!PlatformInfo.isiOS) await _deviceLocation.openSettings();
+    if (mounted) Navigator.of(context).maybePop();
+  }
+
+  /// Logs a failed lookup and hands it to [PlacePicker.onError].
+  ///
+  /// A [GoogleApiException] with `REQUEST_DENIED` or `PERMISSION_DENIED`
+  /// usually means the API is not enabled for the key, or the key is
+  /// restricted to the app and `mapsApiHeaders` is not set.
+  void _reportError(String what, Object error) {
+    debugPrint('PlacePicker: $what: $error');
+    widget.onError?.call(error);
+  }
+
+  /// Removes the suggestions overlay, if shown.
   void _hideOverlay() {
-    _suggestionsOverlayEntry?.remove();
+    _suggestionsOverlayEntry
+      ?..remove()
+      ..dispose();
     _suggestionsOverlayEntry = null;
   }
 
-  void _dismissKeyboard(BuildContext context) {
-    // Get the current focus scope
-    FocusScopeNode currentFocus = FocusScope.of(context);
-
-    // If the current focus is not on the  primary focus (which is usually the case
-    // when a text field has focus) and the keyboard is visible, then unfocus.
-    if (!currentFocus.hasPrimaryFocus && currentFocus.focusedChild != null) {
-      FocusManager.instance.primaryFocus?.unfocus();
-    }
+  void _dismissKeyboard() {
+    FocusManager.instance.primaryFocus?.unfocus();
     _searchController.clear();
     _hideOverlay();
   }
 
+  /// On the web the map is an HTML element that would take clicks meant for
+  /// widgets drawn over it. This stops that. Does nothing on other platforms.
+  Widget _blockMapPointers(Widget child) {
+    return PointerInterceptor(intercepting: kIsWeb, child: child);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Material(
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: () => _dismissKeyboard(context),
-        child: Column(
-          children: <Widget>[
-            Expanded(
-              child:
-                  _canLoadMap ? _buildMapContent() : _buildLoadingIndicator(),
-            ),
-            _buildSelectedPlace(),
-            if (widget.enableNearbyPlaces) _buildNearbyPlaces(),
-          ],
+    return PickerSkinScope(
+      skin: _skin,
+      child: Material(
+        type: MaterialType.transparency,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: _dismissKeyboard,
+          child: _buildMapContent(),
         ),
       ),
     );
@@ -498,65 +664,69 @@ class PlacePickerState extends State<PlacePicker>
   Widget _buildMapContent() {
     return Stack(
       children: [
-        _buildGoogleMap(),
+        _canLoadMap
+            ? _buildGoogleMap()
+            : _MapPlaceholder(label: widget.localizationConfig.findingPlace),
+        if (widget.usePinPointingSearch) _buildPinPointingIndicator(),
         if (widget.showSearchInput) _buildSearchInput(),
         if (widget.myLocationButtonEnabled) _buildMyLocationButton(),
-        if (widget.usePinPointingSearch) _buildPinPointingIndicator(),
+        if (_showsSheet) _buildBottomSheet(),
       ],
     );
   }
 
   Widget _buildGoogleMap() {
-    return Builder(builder: (context) {
-      return GoogleMap(
-        initialCameraPosition: CameraPosition(
-          target: widget.initialLocation ??
-              _currentLocation ??
-              PlacePicker.defaultLocation,
-          zoom: _getInitialZoom(),
-        ),
-        minMaxZoomPreference: widget.minMaxZoomPreference,
-        mapType: widget.mapType,
-        onTap: (coordinates) {
-          _dismissKeyboard(context);
-          onTap(coordinates);
-        },
-        markers: markers,
-        onMapCreated: onMapCreated,
-        onCameraIdle: onCameraIdle,
-        onCameraMoveStarted: onCameraMoveStarted,
-        onCameraMove: onCameraMove,
-        rotateGesturesEnabled: widget.rotateGesturesEnabled,
-        scrollGesturesEnabled: widget.scrollGesturesEnabled,
-        zoomControlsEnabled: widget.zoomControlsEnabled,
-        zoomGesturesEnabled: widget.zoomGesturesEnabled,
-        liteModeEnabled: widget.liteModeEnabled,
-        tiltGesturesEnabled: widget.tiltGesturesEnabled,
-        fortyFiveDegreeImageryEnabled: widget.fortyFiveDegreeImageryEnabled,
-        myLocationEnabled: widget.myLocationEnabled,
-        myLocationButtonEnabled: widget.myLocationButtonEnabled,
-        compassEnabled: widget.compassEnabled,
-        mapToolbarEnabled: widget.mapToolbarEnabled,
-        trafficEnabled: widget.trafficEnabled,
-        cloudMapId: widget.cloudMapId,
-        onLongPress: widget.onLongPress,
-        polygons: widget.polygons,
-        circles: widget.circles,
-        cameraTargetBounds: widget.cameraTargetBounds,
-        tileOverlays: widget.tileOverlays,
-        gestureRecognizers: (widget.tapGesturesEnabled)
-            ? widget.gestureRecognizers
-            : <Factory<OneSequenceGestureRecognizer>>{
-                Factory<ScaleGestureRecognizer>(() => ScaleGestureRecognizer()),
-                Factory<PanGestureRecognizer>(() => PanGestureRecognizer()),
-                Factory<HorizontalDragGestureRecognizer>(
-                    () => HorizontalDragGestureRecognizer()),
-                Factory<VerticalDragGestureRecognizer>(
-                    () => VerticalDragGestureRecognizer()),
-              },
-        indoorViewEnabled: widget.indoorViewEnabled,
-      );
-    });
+    return GoogleMap(
+      initialCameraPosition: CameraPosition(
+        target: _startLocation,
+        zoom: _getInitialZoom(),
+      ),
+      minMaxZoomPreference: widget.minMaxZoomPreference,
+      mapType: widget.mapType,
+      onTap: (coordinates) {
+        _dismissKeyboard();
+        onTap(coordinates);
+      },
+      markers: markers,
+      onMapCreated: onMapCreated,
+      onCameraIdle: onCameraIdle,
+      onCameraMoveStarted: onCameraMoveStarted,
+      onCameraMove: onCameraMove,
+      rotateGesturesEnabled: widget.rotateGesturesEnabled,
+      scrollGesturesEnabled: widget.scrollGesturesEnabled,
+      zoomControlsEnabled: widget.zoomControlsEnabled,
+      zoomGesturesEnabled: widget.zoomGesturesEnabled,
+      liteModeEnabled: widget.liteModeEnabled,
+      tiltGesturesEnabled: widget.tiltGesturesEnabled,
+      fortyFiveDegreeImageryEnabled: widget.fortyFiveDegreeImageryEnabled,
+      myLocationEnabled: widget.myLocationEnabled,
+      // The picker draws its own locate button, so Google's stays off.
+      myLocationButtonEnabled: false,
+      compassEnabled: widget.compassEnabled,
+      mapToolbarEnabled: widget.mapToolbarEnabled,
+      buildingsEnabled: widget.buildingsEnabled,
+      trafficEnabled: widget.trafficEnabled,
+      mapId: widget.mapId ?? widget.cloudMapId,
+      onLongPress: widget.onLongPress,
+      polygons: widget.polygons,
+      polylines: widget.polylines,
+      circles: widget.circles,
+      cameraTargetBounds: widget.cameraTargetBounds,
+      tileOverlays: widget.tileOverlays,
+      webGestureHandling: widget.webGestureHandling,
+      gestureRecognizers: (widget.tapGesturesEnabled)
+          ? widget.gestureRecognizers
+          : <Factory<OneSequenceGestureRecognizer>>{
+              Factory<ScaleGestureRecognizer>(() => ScaleGestureRecognizer()),
+              Factory<PanGestureRecognizer>(() => PanGestureRecognizer()),
+              Factory<HorizontalDragGestureRecognizer>(
+                  () => HorizontalDragGestureRecognizer()),
+              Factory<VerticalDragGestureRecognizer>(
+                  () => VerticalDragGestureRecognizer()),
+            },
+      indoorViewEnabled: widget.indoorViewEnabled,
+      padding: EdgeInsets.only(bottom: _sheetInset),
+    );
   }
 
   double _getInitialZoom() {
@@ -565,44 +735,57 @@ class PlacePickerState extends State<PlacePicker>
         : _zoom;
   }
 
-  Widget _buildLoadingIndicator() {
-    return Platform.isiOS
-        ? const CupertinoActivityIndicator()
-        : const Center(
-            child: CircularProgressIndicator(),
-          );
-  }
-
   Widget _buildSearchInput() {
+    final skin = _skin;
     return SafeArea(
-      child: Row(
-        children: [
-          if (widget.backWidgetBuilder != null)
-            Builder(
-              builder: (ctx) => widget.backWidgetBuilder!(ctx),
-            ),
-          Expanded(
-            child: Padding(
-              padding: widget.searchInputConfig.padding ?? EdgeInsets.zero,
+      child: Padding(
+        padding: widget.searchInputConfig.padding ??
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            if (widget.backWidgetBuilder != null)
+              Builder(
+                builder: (ctx) =>
+                    _blockMapPointers(widget.backWidgetBuilder!(ctx)),
+              ),
+            Expanded(
               child: CompositedTransformTarget(
                 link: _layerLink,
-                child: SearchInput(
+                child: KeyedSubtree(
                   key: searchInputKey,
-                  inputConfig: widget.searchInputConfig,
-                  onSearchInput: searchPlace,
-                  decorationConfig: widget.searchInputDecorationConfig,
-                  editController: _searchController,
+                  child: _blockMapPointers(
+                    skin.searchBar(
+                      context,
+                      field: SearchInput(
+                        inputConfig: widget.searchInputConfig,
+                        onSearchInput: searchPlace,
+                        decorationConfig: widget.searchInputDecorationConfig,
+                        editController: _searchController,
+                        focusNode: _focusNode,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+            ?skin.cancelSearchButton(
+              context,
+              visible: _searchFocused,
+              label: widget.localizationConfig.cancel,
+              onPressed: _dismissKeyboard,
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildPinPointingIndicator() {
-    return Positioned.fill(
+    return Positioned(
+      left: 0,
+      top: 0,
+      right: 0,
+      bottom: _sheetInset,
       child: UnconstrainedBox(
         child: FractionalTranslation(
           translation: const Offset(0, -0.5),
@@ -625,13 +808,15 @@ class PlacePickerState extends State<PlacePicker>
       nearbyPlaceText: widget.localizationConfig.nearBy,
       nearbyPlaceStyle: widget.nearbyPlaceStyle,
       nearbyPlaceItemStyle: widget.nearbyPlaceItemStyle,
+      isLoading: _nearbyLoading,
+      loadingLabel: widget.localizationConfig.findingPlace,
     );
   }
 
   /// GOOGLE MAPS FLUTTER CALLBACKS
   /// On map created
   void onMapCreated(GoogleMapController controller) {
-    mapController.complete(controller);
+    if (!mapController.isCompleted) mapController.complete(controller);
 
     moveToCurrentUserLocation();
 
@@ -689,14 +874,14 @@ class PlacePickerState extends State<PlacePicker>
   }
 
   /// On user taps map
-  onTap(LatLng position) {
+  void onTap(LatLng position) {
     if (!widget.usePinPointingSearch) {
       setState(() {
         _searchingState = SearchingState.searching;
       });
     }
 
-    _clearOverlay();
+    _hideOverlay();
 
     /// remove selected nearby place
     selectedNearbyPlace = null;
@@ -709,74 +894,134 @@ class PlacePickerState extends State<PlacePicker>
     _debounce?.cancel();
     _debounce =
         Timer(Duration(milliseconds: widget.pinPointingDebounceDuration), () {
+      if (!mounted) return;
+
       /// remove selected nearby place
       selectedNearbyPlace = null;
-      animateToLocation(target);
+
+      // The user put the map here: resolve it without moving the camera.
+      _selectLocation(target);
     });
   }
 
   /// My Location Widget
   Widget _buildMyLocationButton() {
+    final config = widget.myLocationFABConfig;
+
+    return AnimatedPositioned(
+      duration: PickerMotion.of(context, PickerMotion.fade),
+      top: config.top,
+      bottom: config.bottom ?? _sheetInset + 12,
+      right: config.right ?? 12,
+      left: config.left,
+      child: _blockMapPointers(
+        _skin.locateButton(
+          context,
+          onPressed: _locateMe,
+          busy: _locating,
+          config: config,
+        ),
+      ),
+    );
+  }
+
+  /// The sheet over the bottom of the map: the selected place and, when
+  /// enabled, the nearby places. Its height pads the map.
+  Widget _buildBottomSheet() {
     return Positioned(
-      top: widget.myLocationFABConfig.top,
-      bottom: widget.myLocationFABConfig.bottom ?? 8.0,
-      right: widget.myLocationFABConfig.right ?? 8.0,
-      left: widget.myLocationFABConfig.left,
-      child: FloatingActionButton(
-        heroTag: widget.myLocationFABConfig.heroTag,
-        shape: widget.myLocationFABConfig.shape,
-        elevation: widget.myLocationFABConfig.elevation,
-        mini: widget.myLocationFABConfig.mini,
-        tooltip: widget.myLocationFABConfig.tooltip,
-        backgroundColor: widget.myLocationFABConfig.backgroundColor ??
-            Theme.of(context).primaryColor,
-        foregroundColor: widget.myLocationFABConfig.foregroundColor ??
-            Theme.of(context).colorScheme.onPrimary,
-        onPressed: _locateMe,
-        child: widget.myLocationFABConfig.child ?? const Icon(Icons.gps_fixed),
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: MeasureSize(
+        onChange: (size) {
+          if (mounted && size.height != _sheetHeight) {
+            setState(() => _sheetHeight = size.height);
+          }
+        },
+        child: _blockMapPointers(
+          widget.selectedPlaceWidgetBuilder == null
+              ? _skin.sheet(
+                  context,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ?_buildLocationNotice(),
+                      _buildSelectedPlace(),
+                      if (widget.enableNearbyPlaces) _buildNearbyPlaces(),
+                    ],
+                  ),
+                )
+              : Builder(
+                  builder: (ctx) => widget.selectedPlaceWidgetBuilder!(
+                    ctx,
+                    _searchingState,
+                    _geocodingResult,
+                  ),
+                ),
+        ),
       ),
     );
   }
 
   /// Selected Place Widget
   Widget _buildSelectedPlace() {
-    if (widget.selectedPlaceWidgetBuilder == null) {
-      return SafeArea(
-        top: false,
-        bottom: !widget.enableNearbyPlaces,
-        child: SelectedPlace(
-          locationName: getLocationName(),
-          formattedAddress: getFormattedLocationName(),
-          onTap: _geocodingResult != null
-              ? () {
-                  widget.onPlacePicked?.call(_geocodingResult!);
-                }
-              : null,
-          selectedPlaceConfig: widget.selectedPlaceConfig,
+    final result = _geocodingResult;
+    final texts = widget.localizationConfig;
+    final lastLookup = _lastLookup;
+    return SelectedPlace(
+      locationName: getLocationName(),
+      formattedAddress: getFormattedLocationName(),
+      isLoading: isSearching || _addressStatus == _AddressStatus.pending,
+      loadingLabel: texts.findingPlace,
+      errorText: switch (_addressStatus) {
+        _AddressStatus.failed => texts.addressError,
+        _AddressStatus.notFound => texts.noAddressFound,
+        _AddressStatus.pending || _AddressStatus.found => null,
+      },
+      // Trying again only helps when the lookup failed. With no address
+      // here, the user moves the pin instead.
+      onRetry: _addressStatus == _AddressStatus.failed && lastLookup != null
+          ? () => _selectLocation(
+                lastLookup.latLng,
+                autoCompleteResult: lastLookup.item,
+              )
+          : null,
+      retryLabel: texts.retry,
+      onTap: result == null ? null : () => widget.onPlacePicked?.call(result),
+      selectedPlaceConfig: widget.selectedPlaceConfig,
+    );
+  }
+
+  static const _noticePadding = EdgeInsets.fromLTRB(20, 0, 12, 8);
+
+  /// A line above the place saying why the map didn't start at the user, or
+  /// null when it did.
+  Widget? _buildLocationNotice() {
+    final texts = widget.localizationConfig;
+    return switch (_locationNotice) {
+      null => null,
+      _LocationNotice.denied => PickerMessage(
+          icon: Icons.location_disabled_outlined,
+          text: texts.locationDenied,
+          actionLabel: texts.openSettings,
+          onAction: _deviceLocation.openAppSettings,
+          padding: _noticePadding,
         ),
-      );
-    } else {
-      return Builder(
-        builder: (ctx) => widget.selectedPlaceWidgetBuilder!(
-          ctx,
-          _searchingState,
-          _geocodingResult,
+      _LocationNotice.unknown => PickerMessage(
+          icon: Icons.location_searching,
+          text: texts.locationUnknown,
+          actionLabel: texts.retry,
+          onAction: _locateMe,
+          padding: _noticePadding,
         ),
-      );
-    }
+    };
   }
 
   /// Pin Widget for Pin point selection
   Widget _buildPinWidget() {
     if (widget.pinPointingPinWidgetBuilder == null) {
-      return AnimatedPin(
-        state: _pinState,
-        child: const Icon(
-          Icons.place,
-          size: 40,
-          color: Colors.red,
-        ),
-      );
+      return AnimatedPin(state: _pinState);
     } else {
       return Builder(
         builder: (ctx) => widget.pinPointingPinWidgetBuilder!(ctx, _pinState),
@@ -784,18 +1029,11 @@ class PlacePickerState extends State<PlacePicker>
     }
   }
 
-  /// Hides the autocomplete overlay
-  void _clearOverlay() async {
-    if (_suggestionsOverlayEntry != null) {
-      _suggestionsOverlayEntry?.remove();
-      _suggestionsOverlayEntry = null;
-    }
-  }
-
   /// Begins the search process by displaying a "wait" overlay then
-  /// proceeds to fetch the autocomplete list. The bottom "dialog"
-  /// is hidden so as to give more room and better experience for the
-  /// autocomplete list overlay.
+  /// proceeds to fetch the autocomplete list.
+  ///
+  /// Coordinates such as `29.3786, 47.9903` skip the API and offer to move
+  /// the map to that point.
   void searchPlace(String place) {
     /// on keyboard dismissal, the search was being triggered again
     /// this is to cap that.
@@ -803,90 +1041,143 @@ class PlacePickerState extends State<PlacePicker>
 
     previousSearchTerm = place;
 
-    _clearOverlay();
+    _hideOverlay();
 
-    if (place.isEmpty) return;
+    if (place.isEmpty || !mounted) return;
 
-    final RenderBox? searchInputBox =
-        searchInputKey.currentContext?.findRenderObject() as RenderBox?;
+    final coordinates =
+        widget.enableCoordinateSearch ? parseCoordinates(place) : null;
+    if (coordinates != null) {
+      displayAutoCompleteSuggestions([_coordinatesSuggestion(coordinates)]);
+      return;
+    }
 
-    _suggestionsOverlayEntry = _createSuggestionsOverlay(searchInputBox);
-
-    /// Insert the finding places in suggestions overlay entry
-    Overlay.of(context).insert(_suggestionsOverlayEntry!);
-
+    _showSearching();
     autoCompleteSearch(place);
   }
 
-  /// Creates the rich suggestions overlay entry
-  OverlayEntry _createSuggestionsOverlay(RenderBox? searchInputBox) {
-    return OverlayEntry(
+  /// One suggestion that moves the map to typed coordinates.
+  RichSuggestion _coordinatesSuggestion(LatLng latLng) {
+    final text = '${latLng.latitude}, ${latLng.longitude}';
+    return RichSuggestion(
+      autoCompleteItem: AutoCompleteItem(
+        text: text,
+        offset: 0,
+        length: text.length,
+      ),
+      onTap: () {
+        FocusManager.instance.primaryFocus?.unfocus();
+        _hideOverlay();
+        selectedNearbyPlace = null;
+        animateToLocation(latLng);
+        _searchController.clear();
+      },
+    );
+  }
+
+  /// Shows placeholder rows under the search field while results load.
+  void _showSearching() {
+    _showSuggestions(
+      RowsSkeleton(label: widget.localizationConfig.findingPlace),
+    );
+  }
+
+  /// Shows [text] under the search field, with [onRetry] as "Try again".
+  void _showSearchProblem(String text, VoidCallback onRetry) {
+    _showSuggestions(
+      PickerMessage(
+        text: text,
+        actionLabel: widget.localizationConfig.retry,
+        onAction: onRetry,
+        padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+      ),
+    );
+  }
+
+  /// Shows [content] in a panel under the search field, replacing whatever
+  /// was shown there. The panel fades and slides in.
+  void _showSuggestions(Widget content) {
+    if (!mounted) return;
+    _hideOverlay();
+
+    final skin = _skin;
+    final theme = Theme.of(context);
+    final appear = PickerMotion.of(context, PickerMotion.fade);
+    final searchInputBox =
+        searchInputKey.currentContext?.findRenderObject() as RenderBox?;
+
+    // The overlay sits above the picker, so it gets the skin and theme
+    // handed down again.
+    _suggestionsOverlayEntry = OverlayEntry(
       builder: (context) => Positioned(
         width: searchInputBox?.size.width,
         child: CompositedTransformFollower(
           link: _layerLink,
-          offset: Offset(0, (searchInputBox?.size.height ?? 0)),
           showWhenUnlinked: false,
-          child: Material(
-            elevation: widget.autoCompleteOverlayElevation,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
-              color: Theme.of(context).canvasColor,
-              child: Row(
-                children: <Widget>[
-                  SizedBox(
-                    height: 24,
-                    width: 24,
-                    child: Platform.isiOS
-                        ? const CupertinoActivityIndicator()
-                        : const CircularProgressIndicator(),
-                  ),
-                  const SizedBox(width: 24),
-                  Expanded(
-                    child: Text(
-                      widget.localizationConfig.findingPlace,
-                      style: const TextStyle(fontSize: 16),
+          offset: Offset(0, (searchInputBox?.size.height ?? 0) + 8),
+          child: Theme(
+            data: theme,
+            child: PickerSkinScope(
+              skin: skin,
+              child: _blockMapPointers(
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: appear,
+                  curve: Curves.easeOutCubic,
+                  builder: (context, t, panel) => Opacity(
+                    opacity: t,
+                    child: Transform.translate(
+                      offset: Offset(0, 8 * (1 - t)),
+                      child: panel,
                     ),
-                  )
-                ],
+                  ),
+                  child: Builder(
+                    builder: (context) => skin.suggestionsPanel(
+                      context,
+                      // The overlay is outside the picker's Material, and the
+                      // rows' ink needs one. It sits inside the panel so the
+                      // ink draws over the panel's background.
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: content,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
         ),
       ),
     );
+
+    Overlay.of(context).insert(_suggestionsOverlayEntry!);
   }
 
-  /// Parses the `predictions` into `RichSuggestion` array.
-  List<RichSuggestion> _parseAutoCompleteSuggestions(
-      List<dynamic>? predictions) {
-    if (predictions == null || predictions.isEmpty) {
+  /// Turns autocomplete items into `RichSuggestion` widgets, or a single
+  /// "no results" row when there are none.
+  List<RichSuggestion> _suggestionRows(List<AutoCompleteItem> items) {
+    if (items.isEmpty) {
       return [
         RichSuggestion(
-          autoCompleteItem: AutoCompleteItem()
-            ..text = widget.localizationConfig.noResultsFound
-            ..offset = 0
-            ..length = 0,
+          autoCompleteItem: AutoCompleteItem(
+            text: widget.localizationConfig.noResultsFound,
+            offset: 0,
+            length: 0,
+          ),
         ),
       ];
     }
 
-    return predictions.map((dynamic t) {
-      final matchedSubstring = t['matched_substrings'][0];
-      final structuredFormatting = t['structured_formatting'];
-      final aci = AutoCompleteItem()
-        ..id = t['place_id']
-        ..text = t['description']
-        ..offset = matchedSubstring['offset']
-        ..length = matchedSubstring['length']
-        ..mainText = structuredFormatting['main_text']
-        ..secondaryText = structuredFormatting['secondary_text'];
-
+    return items.map((item) {
       return RichSuggestion(
-        autoCompleteItem: aci,
+        autoCompleteItem: item,
         onTap: () {
-          FocusScope.of(context).requestFocus(FocusNode());
-          getDetailsAndSelectPlace(aci);
+          FocusManager.instance.primaryFocus?.unfocus();
+          getDetailsAndSelectPlace(item);
         },
       );
     }).toList();
@@ -894,34 +1185,12 @@ class PlacePickerState extends State<PlacePicker>
 
   /// Display autocomplete suggestions with the overlay.
   void displayAutoCompleteSuggestions(List<RichSuggestion> suggestions) {
-    final RenderBox? searchInputBox =
-        searchInputKey.currentContext?.findRenderObject() as RenderBox?;
-
-    _clearOverlay();
-
-    _suggestionsOverlayEntry = OverlayEntry(
-      builder: (context) => Positioned(
-        width: searchInputBox?.size.width,
-        child: CompositedTransformFollower(
-          link: _layerLink,
-          showWhenUnlinked: false,
-          offset: Offset(0, (searchInputBox?.size.height ?? 0)),
-          child: Material(
-            elevation: widget.autoCompleteOverlayElevation,
-            child: ColoredBox(
-              color: Theme.of(context).canvasColor,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: suggestions,
-              ),
-            ),
-          ),
-        ),
+    _showSuggestions(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: suggestions,
       ),
     );
-
-    /// Insert the suggestions overlay
-    Overlay.of(context).insert(_suggestionsOverlayEntry!);
   }
 
   /// Moves the marker to the indicated lat,lng
@@ -940,484 +1209,140 @@ class PlacePickerState extends State<PlacePicker>
   /// Animates the camera to the provided location and
   /// updates other UI features to
   /// match the location.
+  ///
+  /// Safe to call after the picker is closed: it then does nothing.
   Future<void> animateToLocation(LatLng latLng,
       {AutoCompleteItem? autoCompleteResult}) async {
+    if (!mounted) return;
+
+    // Camera callbacks are ignored until the place is resolved, so the end of
+    // this glide is not taken for a drag by the user.
     _isAnimating = true;
-
-    if (!mounted) {
+    try {
+      await _glideCameraTo(latLng);
+      await _selectLocation(latLng, autoCompleteResult: autoCompleteResult);
+    } catch (e) {
+      _reportError('Moving the map failed', e);
+    } finally {
       _isAnimating = false;
-      return;
     }
+  }
 
+  /// Glides the camera to [latLng] at the current zoom; jumps there under
+  /// Reduce Motion.
+  Future<void> _glideCameraTo(LatLng latLng) async {
     final controller = await mapController.future;
 
-    if (!mounted) {
-      _isAnimating = false;
-      return;
-    }
+    /// The picker may have been closed while waiting. Using the controller
+    /// of a disposed map throws a StateError.
+    if (!mounted) return;
 
-    await controller.animateCamera(
-      CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: latLng,
-          zoom: _zoom,
-        ),
-      ),
+    final update = CameraUpdate.newCameraPosition(
+      CameraPosition(target: latLng, zoom: _zoom),
     );
-
-    /// Set Marker
-    if (!widget.usePinPointingSearch) setMarker(latLng);
-
-    /// Reverse Geocode Lat Lng
-    await _reverseGeocodeLatLng(latLng, autoCompleteResult: autoCompleteResult);
-
-    if (widget.enableNearbyPlaces) await _getNearbyPlaces(latLng);
-
-    _isAnimating = false;
-
-    /// set searching state to idle
-    setState(() {
-      _searchingState = SearchingState.idle;
-    });
-  }
-
-  void moveToCurrentUserLocation() async {
-    if (widget.initialLocation != null) {
-      animateToLocation(widget.initialLocation!);
-    } else if (_currentLocation != null) {
-      animateToLocation(_currentLocation!);
+    if (PickerMotion.reduced(context)) {
+      await controller.moveCamera(update);
     } else {
-      animateToLocation(PlacePicker.defaultLocation);
+      await controller.animateCamera(update, duration: PickerMotion.camera);
     }
   }
+
+  /// Makes [latLng] the selected place: moves the marker there, looks up its
+  /// address and nearby places. Leaves the camera where it is.
+  Future<void> _selectLocation(LatLng latLng,
+      {AutoCompleteItem? autoCompleteResult}) async {
+    if (!mounted) return;
+    _lastLookup = (latLng: latLng, item: autoCompleteResult);
+    setState(() => _searchingState = SearchingState.searching);
+    try {
+      if (!widget.usePinPointingSearch) setMarker(latLng);
+      await _reverseGeocodeLatLng(latLng,
+          autoCompleteResult: autoCompleteResult);
+      if (mounted && widget.enableNearbyPlaces) await _getNearbyPlaces(latLng);
+    } catch (e) {
+      _reportError('Looking up the place failed', e);
+      _geocodingResult = null;
+      _addressStatus = _AddressStatus.failed;
+    } finally {
+      if (mounted) setState(() => _searchingState = SearchingState.idle);
+    }
+  }
+
+  void moveToCurrentUserLocation() => animateToLocation(_startLocation);
 
   /// Callback if user has enabled [myLocationButtonEnabled].
   /// Function will animate the camera to current location, given user has provided
   /// permission for location access.
   Future<void> _locateMe() async {
-    try {
-      /// set searching state as searching
-      setState(() {
-        _searchingState = SearchingState.searching;
-      });
+    setState(() => _locating = true);
+    final position = await _userPosition();
+    if (!mounted) return;
+    setState(() => _locating = false);
+    if (position == null) return;
 
-      /// get the current location of user
-      final LatLng position = await _getCurrentLocation();
-
-      /// remove selected nearby place
-      selectedNearbyPlace = null;
-      animateToLocation(position);
-      _searchController.clear();
-    } catch (e) {
-      if (e is LocationServiceDisabledException && mounted) {
-        Navigator.of(context).pop();
-      }
-      debugPrint(e.toString());
-    }
+    selectedNearbyPlace = null;
+    animateToLocation(position);
+    _searchController.clear();
   }
 
-  /// This method gets the human readable name of the location. Mostly appears
-  /// to be the road name and the locality.
+
+  /// Looks up the addresses at [latLng] and selects the most precise one.
+  ///
+  /// Each address is named after what the user picked, the suggestion or
+  /// the nearby place, when they picked one. Keeps the previous address when
+  /// the lookup finds nothing or fails.
   Future<void> _reverseGeocodeLatLng(LatLng latLng,
       {AutoCompleteItem? autoCompleteResult}) async {
-    if (widget.useFreeGeocoding) {
-      await _reverseGeocodeLatLngWithFreeService(latLng,
-          autoCompleteResult: autoCompleteResult);
-    } else {
-      await _reverseGeocodeLatLngWithGoogle(latLng,
-          autoCompleteResult: autoCompleteResult);
-    }
-  }
-
-  Future<void> _reverseGeocodeLatLngWithGoogle(LatLng latLng,
-      {AutoCompleteItem? autoCompleteResult}) async {
+    final List<LocationResult> results;
     try {
-      final response = await googleCommonService.geocode(
-        latLng: latLng,
-        language: widget.googleAPIParameters.language,
-        region: widget.googleAPIParameters.region,
-      );
-
-      if (response.statusCode != 200) {
-        throw Exception('Failed to geocode of location: $latLng.');
-      }
-
-      final responseJson = jsonDecode(response.body);
-
-      if (responseJson['results'] == null) {
-        throw Exception("No results found.");
-      }
-
-      if (responseJson["status"] != PlacesDetailsStatus.ok.status) {
-        throw Exception(responseJson.toString());
-      }
-
-      /// clear the geocodingResultList
-      _geocodingResultList.clear();
-
-      final geocodingResponse = geocodingResponseFromJson(response.body);
-
-      if (geocodingResponse.results != null &&
-          (geocodingResponse.results?.isNotEmpty ?? false)) {
-        /// Loop through all the results provided by google geocoding API
-        for (int resultIdx = 0;
-            resultIdx < geocodingResponse.results!.length;
-            resultIdx++) {
-          final GeocodingResultGG geocodingResultRaw =
-              geocodingResponse.results![resultIdx];
-
-          /// Create the human readable name starting from the raw geocoding data
-          final formattedAddress = geocodingResultRaw.formattedAddress;
-          final formattedAddressParts = formattedAddress?.split(",");
-
-          if (geocodingResultRaw.addressComponents != null &&
-              geocodingResultRaw.addressComponents!.isNotEmpty) {
-            /// Initialize the short and long variables
-            String name = "";
-            List<AddressComponent> political = [];
-            String? routeShortName,
-                streetNumberShortName,
-                localityShortName,
-                postalCodeShortName,
-                plusCodeShortName,
-                countryShortName,
-                administrativeAreaLevel1ShortName,
-                administrativeAreaLevel2ShortName,
-                administrativeAreaLevel3ShortName,
-                administrativeAreaLevel4ShortName,
-                administrativeAreaLevel5ShortName,
-                administrativeAreaLevel6ShortName,
-                administrativeAreaLevel7ShortName,
-                subLocalityLevel1ShortName,
-                subLocalityLevel2ShortName,
-                subLocalityLevel3ShortName,
-                subLocalityLevel4ShortName,
-                subLocalityLevel5ShortName;
-
-            String? routeLongName,
-                streetNumberLongName,
-                localityLongName,
-                postalCodeLongName,
-                plusCodeLongName,
-                countryLongName,
-                administrativeAreaLevel1LongName,
-                administrativeAreaLevel2LongName,
-                administrativeAreaLevel3LongName,
-                administrativeAreaLevel4LongName,
-                administrativeAreaLevel5LongName,
-                administrativeAreaLevel6LongName,
-                administrativeAreaLevel7LongName,
-                subLocalityLevel1LongName,
-                subLocalityLevel2LongName,
-                subLocalityLevel3LongName,
-                subLocalityLevel4LongName,
-                subLocalityLevel5LongName;
-
-            /// Loop through all the address components for each results
-            for (int addressComponentsIdx = 0;
-                addressComponentsIdx <
-                    geocodingResultRaw.addressComponents!.length;
-                addressComponentsIdx++) {
-              final AddressComponentGG addressComponentRaw =
-                  geocodingResultRaw.addressComponents![addressComponentsIdx];
-
-              /// Types provided for each address components by geocoding API from google
-              final types = addressComponentRaw.types;
-
-              /// continue if types is either null or empty
-              if (types == null || types.isEmpty) continue;
-
-              /// `short` and `long` names from google api
-              final shortName = addressComponentRaw.shortName;
-              final longName = addressComponentRaw.longName;
-
-              name = formattedAddressParts?.first ?? name;
-
-              /// If this geocoding result was routed from a nearby search
-              /// use the the nearby place's name instead
-              name = selectedNearbyPlace?.name ?? name;
-
-              /// If this geocoding result was routed from an autocomplete search
-              /// use the auto complete result's name instead
-              name = autoCompleteResult?.mainText ?? name;
-
-              if (types.contains("street_number")) {
-                streetNumberLongName = longName;
-                streetNumberShortName = shortName;
-              } else if (types.contains("route")) {
-                routeLongName = longName;
-                routeShortName = shortName;
-              } else if (types.contains("country")) {
-                countryLongName = longName;
-                countryShortName = shortName;
-              } else if (types.contains("locality")) {
-                localityLongName = longName;
-                localityShortName = shortName;
-              } else if (types.contains("sublocality_level_1")) {
-                subLocalityLevel1LongName = longName;
-                subLocalityLevel1ShortName = shortName;
-              } else if (types.contains("sublocality_level_2")) {
-                subLocalityLevel2LongName = longName;
-                subLocalityLevel2ShortName = shortName;
-              } else if (types.contains("sublocality_level_3")) {
-                subLocalityLevel3LongName = longName;
-                subLocalityLevel3ShortName = shortName;
-              } else if (types.contains("sublocality_level_4")) {
-                subLocalityLevel4LongName = longName;
-                subLocalityLevel4ShortName = shortName;
-              } else if (types.contains("sublocality_level_5")) {
-                subLocalityLevel5LongName = longName;
-                subLocalityLevel5ShortName = shortName;
-              } else if (types.contains("administrative_area_level_1")) {
-                administrativeAreaLevel1LongName = longName;
-                administrativeAreaLevel1ShortName = shortName;
-              } else if (types.contains("administrative_area_level_2")) {
-                administrativeAreaLevel2LongName = longName;
-                administrativeAreaLevel2ShortName = shortName;
-              } else if (types.contains("administrative_area_level_3")) {
-                administrativeAreaLevel3LongName = longName;
-                administrativeAreaLevel3ShortName = shortName;
-              } else if (types.contains("administrative_area_level_4")) {
-                administrativeAreaLevel4LongName = longName;
-                administrativeAreaLevel4ShortName = shortName;
-              } else if (types.contains("administrative_area_level_5")) {
-                administrativeAreaLevel5LongName = longName;
-                administrativeAreaLevel5ShortName = shortName;
-              } else if (types.contains("administrative_area_level_6")) {
-                administrativeAreaLevel6LongName = longName;
-                administrativeAreaLevel6ShortName = shortName;
-              } else if (types.contains("administrative_area_level_7")) {
-                administrativeAreaLevel7LongName = longName;
-                administrativeAreaLevel7ShortName = shortName;
-              } else if (types.contains('postal_code')) {
-                postalCodeLongName = longName;
-                postalCodeShortName = shortName;
-              } else if (types.contains('plus_code')) {
-                plusCodeLongName = longName;
-                plusCodeShortName = shortName;
-              }
-              if (types.contains('political')) {
-                political.add(
-                    AddressComponent(longName: longName, shortName: shortName));
-              }
-            }
-
-            final geocodingResult = LocationResult()
-              ..name = name
-              ..latLng = latLng
-              ..formattedAddress = geocodingResultRaw.formattedAddress
-              ..nearbyPlace = selectedNearbyPlace
-              ..placeId = geocodingResultRaw.placeId
-              ..streetNumber = AddressComponent(
-                longName: streetNumberLongName,
-                shortName: streetNumberShortName,
-              )
-              ..route = AddressComponent(
-                longName: routeLongName,
-                shortName: routeShortName,
-              )
-              ..country = AddressComponent(
-                longName: countryLongName,
-                shortName: countryShortName,
-              )
-              ..locality = AddressComponent(
-                longName: localityLongName ?? administrativeAreaLevel1LongName,
-                shortName:
-                    localityShortName ?? administrativeAreaLevel1ShortName,
-              )
-              ..administrativeAreaLevel1 = AddressComponent(
-                longName: administrativeAreaLevel1LongName,
-                shortName: administrativeAreaLevel1ShortName,
-              )
-              ..administrativeAreaLevel2 = AddressComponent(
-                longName: administrativeAreaLevel2LongName,
-                shortName: administrativeAreaLevel2ShortName,
-              )
-              ..administrativeAreaLevel3 = AddressComponent(
-                longName: administrativeAreaLevel3LongName,
-                shortName: administrativeAreaLevel3ShortName,
-              )
-              ..administrativeAreaLevel4 = AddressComponent(
-                longName: administrativeAreaLevel4LongName,
-                shortName: administrativeAreaLevel4ShortName,
-              )
-              ..administrativeAreaLevel5 = AddressComponent(
-                longName: administrativeAreaLevel5LongName,
-                shortName: administrativeAreaLevel5ShortName,
-              )
-              ..administrativeAreaLevel6 = AddressComponent(
-                longName: administrativeAreaLevel6LongName,
-                shortName: administrativeAreaLevel6ShortName,
-              )
-              ..administrativeAreaLevel7 = AddressComponent(
-                longName: administrativeAreaLevel7LongName,
-                shortName: administrativeAreaLevel7ShortName,
-              )
-              ..subLocalityLevel1 = AddressComponent(
-                longName: subLocalityLevel1LongName,
-                shortName: subLocalityLevel1ShortName,
-              )
-              ..subLocalityLevel2 = AddressComponent(
-                longName: subLocalityLevel2LongName,
-                shortName: subLocalityLevel2ShortName,
-              )
-              ..subLocalityLevel3 = AddressComponent(
-                longName: subLocalityLevel3LongName,
-                shortName: subLocalityLevel3ShortName,
-              )
-              ..subLocalityLevel4 = AddressComponent(
-                longName: subLocalityLevel4LongName,
-                shortName: subLocalityLevel4ShortName,
-              )
-              ..subLocalityLevel5 = AddressComponent(
-                longName: subLocalityLevel5LongName,
-                shortName: subLocalityLevel5ShortName,
-              )
-              ..postalCode = AddressComponent(
-                longName: postalCodeLongName,
-                shortName: postalCodeShortName,
-              )
-              ..plusCode = AddressComponent(
-                longName: plusCodeLongName,
-                shortName: plusCodeShortName,
-              );
-            if (political.isNotEmpty) geocodingResult.political = political;
-            _geocodingResultList.add(geocodingResult);
-          }
-        }
-      }
-
-      /// if the geocoding result is list is not empty
-      /// set _geocodingResult as the first element of the list
-      if (_geocodingResultList.isNotEmpty) {
-        _geocodingResult = _geocodingResultList.first;
-      }
+      results = await _reverseGeocoder.addressesAt(latLng);
     } catch (e) {
-      debugPrint(e.toString());
+      _reportError('Reverse geocoding failed for $latLng', e);
+      // Never leave the previous place selected: Confirm would pick it.
+      _geocodingResult = null;
+      _addressStatus = _AddressStatus.failed;
+      return;
     }
-  }
 
-  Future<void> _reverseGeocodeLatLngWithFreeService(LatLng latLng,
-      {AutoCompleteItem? autoCompleteResult}) async {
-    try {
-      final List<geocoding.Placemark> placemarks =
-          await geocoding.placemarkFromCoordinates(
-        latLng.latitude,
-        latLng.longitude,
-      );
-
-      if (placemarks.isEmpty) {
-        throw Exception("No results found.");
-      }
-
-      /// clear the geocodingResultList
-      _geocodingResultList.clear();
-
-      for (final placemark in placemarks) {
-        final geocodingResult = LocationResult(
-          latLng: latLng,
-          formattedAddress: [
-            placemark.street,
-            placemark.locality,
-            placemark.postalCode,
-            placemark.country,
-          ].where((s) => (s ?? '').trim().isNotEmpty).join(', '),
-          name: placemark.name,
-          streetNumber: AddressComponent(
-            longName: placemark.subThoroughfare,
-            shortName: placemark.subThoroughfare,
-          ),
-          route: AddressComponent(
-            longName: placemark.thoroughfare,
-            shortName: placemark.thoroughfare,
-          ),
-          locality: AddressComponent(
-            longName: placemark.locality,
-            shortName: placemark.locality,
-          ),
-          administrativeAreaLevel1: AddressComponent(
-            longName: placemark.administrativeArea,
-            shortName: placemark.administrativeArea,
-          ),
-          administrativeAreaLevel2: AddressComponent(
-            longName: placemark.subAdministrativeArea,
-            shortName: placemark.subAdministrativeArea,
-          ),
-          subLocalityLevel1: AddressComponent(
-            longName: placemark.subLocality,
-            shortName: placemark.subLocality,
-          ),
-          country: AddressComponent(
-            longName: placemark.country,
-            shortName: placemark.isoCountryCode,
-          ),
-          postalCode: AddressComponent(
-            longName: placemark.postalCode,
-            shortName: placemark.postalCode,
-          ),
-        );
-
-        _geocodingResultList.add(geocodingResult);
-      }
-
-      /// if the geocoding result is list is not empty
-      /// set _geocodingResult as the first element of the list
-      if (_geocodingResultList.isNotEmpty) {
-        _geocodingResult = _geocodingResultList.first;
-      }
-    } catch (e) {
-      debugPrint(e.toString());
+    final pickedName = autoCompleteResult?.mainText ?? selectedNearbyPlace?.name;
+    for (final result in results) {
+      result
+        ..name = pickedName ?? result.name
+        ..nearbyPlace = selectedNearbyPlace;
     }
+
+    _geocodingResult = results.firstOrNull;
+    _addressStatus =
+        results.isEmpty ? _AddressStatus.notFound : _AddressStatus.found;
   }
 
   /// Fetches the place autocomplete list with the query [place].
   Future<void> autoCompleteSearch(String place) async {
-    try {
-      place = place.replaceAll(" ", "+");
+    final language = _language;
+    final List<AutoCompleteItem> items;
 
-      final response = await googleMapsPlacesService.autocomplete(
+    try {
+      items = await _placesClient.autocomplete(
         place,
-        sessionToken: widget.googleAPIParameters.sessionToken ?? sessionToken,
-        offset: widget.googleAPIParameters.offset,
-        origin: widget.googleAPIParameters.origin,
-        radius: widget.googleAPIParameters.radius,
-        language: widget.googleAPIParameters.language,
-        region: widget.googleAPIParameters.region,
-        components: widget.googleAPIParameters.components,
-        types: widget.googleAPIParameters.types,
+        parameters: widget.googleAPIParameters,
+        sessionToken: _sessionToken,
+        language: language,
         location: _geocodingResult?.latLng,
       );
-
-      if (response.statusCode != 200) {
-        throw Exception(
-            'Failed to load auto complete predictions of place: $place.');
-      }
-
-      final responseJson = jsonDecode(response.body);
-
-      final status = responseJson["status"] as String?;
-      final predictions = responseJson['predictions'] as List<dynamic>?;
-
-      if (status == PlacesAutocompleteStatus.zeroResults.status) {
-        /// Handle ZERO_RESULTS gracefully
-        displayAutoCompleteSuggestions([]);
-        debugPrint('No autocomplete predictions found for query: $place');
-        return;
-      }
-
-      if (status != PlacesAutocompleteStatus.ok.status) {
-        /// Log other non-OK statuses and clear suggestions
-        debugPrint('Google Places API returned status: $status');
-        displayAutoCompleteSuggestions([]);
-      }
-
-      final suggestions = _parseAutoCompleteSuggestions(predictions);
-      displayAutoCompleteSuggestions(suggestions);
-    } catch (e, stack) {
-      /// Log error and clear suggestions as fallback
-      debugPrint('Error in autoCompleteSearch: $e\n$stack');
-      displayAutoCompleteSuggestions([]);
+    } catch (e) {
+      _reportError('Places autocomplete failed for "$place"', e);
+      if (!mounted || place != previousSearchTerm) return;
+      _showSearchProblem(widget.localizationConfig.searchError, () {
+        _showSearching();
+        autoCompleteSearch(place);
+      });
+      return;
     }
+
+    /// Drop answers to an older query, or after the field was cleared.
+    if (!mounted || place != previousSearchTerm) return;
+
+    displayAutoCompleteSuggestions(_suggestionRows(items));
   }
 
   /// To navigate to the selected place from the autocomplete list to the map,
@@ -1425,199 +1350,66 @@ class PlacePickerState extends State<PlacePicker>
   /// proceeds to moving the map to that location.
   Future<void> getDetailsAndSelectPlace(
       AutoCompleteItem autoCompleteResult) async {
-    _clearOverlay();
+    _hideOverlay();
 
+    final placeId = autoCompleteResult.id;
+    if (placeId == null) return;
+
+    final language = _language;
+
+    // The sheet shows the placeholder while the place's position loads.
+    setState(() => _searchingState = SearchingState.searching);
+
+    LatLng? latLng;
     try {
-      final response = await googleMapsPlacesService.details(
-        autoCompleteResult.id!,
-        sessionToken: widget.googleAPIParameters.sessionToken ?? sessionToken,
-        fields: widget.googleAPIParameters.fields,
-        language: widget.googleAPIParameters.language,
-        region: widget.googleAPIParameters.region,
+      latLng = await _placesClient.details(
+        placeId,
+        parameters: widget.googleAPIParameters,
+        sessionToken: _sessionToken,
+        language: language,
       );
 
-      if (response.statusCode != 200) {
-        throw Exception(
-            'Failed to fetch details of placeId: ${autoCompleteResult.id}.');
-      }
-
-      final responseJson = jsonDecode(response.body);
-
-      if (responseJson['result'] == null) {
-        throw Error();
-      }
-
-      final location = responseJson['result']['geometry']['location'];
-      if (mapController.isCompleted) {
-        /// remove selected nearby place
-        selectedNearbyPlace = null;
-        await animateToLocation(LatLng(location['lat'], location['lng']),
-            autoCompleteResult: autoCompleteResult);
-        _searchController.clear();
-      }
+      /// A details call ends Google's autocomplete session, so the next
+      /// search starts a new one.
+      sessionToken = Uuid().generateV4();
     } catch (e) {
-      debugPrint(e.toString());
+      _reportError('Places details failed for $placeId', e);
     }
+    if (!mounted) return;
+
+    if (latLng == null) {
+      setState(() => _searchingState = SearchingState.idle);
+      _showSearchProblem(
+        widget.localizationConfig.placeError,
+        () => getDetailsAndSelectPlace(autoCompleteResult),
+      );
+      return;
+    }
+
+    /// remove selected nearby place
+    selectedNearbyPlace = null;
+    await animateToLocation(latLng, autoCompleteResult: autoCompleteResult);
+    if (mounted) _searchController.clear();
   }
 
   /// Fetches and updates the nearby places to the provided lat,lng
   Future<void> _getNearbyPlaces(LatLng latLng) async {
+    final language = _language;
+    setState(() => _nearbyLoading = true);
+
     try {
-      final response = await googleMapsPlacesService.nearbySearch(
+      final places = await _placesClient.nearby(
         latLng,
         radius: widget.googleAPIParameters.radius ?? 150,
-        language: widget.googleAPIParameters.language,
+        language: language,
+        region: widget.googleAPIParameters.region,
       );
-
-      if (response.statusCode != 200) {
-        throw Exception('Failed to fetch nearby places of location: $latLng.');
-      }
-
-      final responseJson = jsonDecode(response.body);
-
-      if (responseJson['results'] == null) {
-        throw Future.error("No results found.");
-      }
-
-      if (responseJson["status"] != NearbySearchStatus.ok.status) {
-        Future.error(responseJson.toString());
-      }
-
-      nearbyPlaces.clear();
-
-      for (Map<String, dynamic> item in responseJson['results']) {
-        final nearbyPlace = NearbyPlace(
-          name: item['name'],
-          icon: item['icon'],
-          latLng: LatLng(
-            item['geometry']['location']['lat'],
-            item['geometry']['location']['lng'],
-          ),
-        );
-
-        nearbyPlaces.add(nearbyPlace);
-      }
+      if (mounted) setState(() => nearbyPlaces = places);
     } catch (e) {
-      ///
-    }
-  }
-
-  /// Get current location API
-  Future<LatLng> _getCurrentLocation() async {
-    const fallbackLocation = PlacePicker.defaultLocation;
-    const timeoutDuration = Duration(seconds: 10);
-
-    /// 1. Ensure location services are enabled
-    /// Test if location services are enabled.
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-    if (!serviceEnabled) {
-      /// Location services are not enabled don't continue
-      /// accessing the position and request users of the
-      /// App to enable the location services.
-      if (mounted) {
-        final bool? isOk = await _showLocationDisabledAlertDialog(context);
-        if (isOk ?? false) {
-          return Future.error(const LocationServiceDisabledException());
-        } else {
-          return Future.error('Location Services is not enabled.');
-        }
-      }
-    }
-
-    /// 2. Check permissions
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        /// Permissions are denied, next time you could try
-        /// requesting permissions again (this is also where
-        /// Android's shouldShowRequestPermissionRationale
-        /// returned true. According to Android guidelines
-        /// your App should show an explanatory UI now.
-        return Future.error('Location permissions are denied.');
-      }
-    }
-    if (permission == LocationPermission.deniedForever) {
-      /// Permissions are denied forever, handle appropriately.
-      /// return widget.defaultLocation;
-      return Future.error(
-          'Location permissions are permanently denied, we cannot request permissions.');
-    }
-
-    /// 3. Try to get current location
-    try {
-      final locationData =
-          await Geolocator.getCurrentPosition().timeout(timeoutDuration);
-      LatLng target = LatLng(locationData.latitude, locationData.longitude);
-      debugPrint('target:$target');
-      return target;
-    } on TimeoutException catch (_) {
-      final locationData = await Geolocator.getLastKnownPosition();
-      if (locationData != null) {
-        return LatLng(locationData.latitude, locationData.longitude);
-      } else {
-        return fallbackLocation;
-      }
-    } catch (e) {
-      debugPrint('Location fetch error: $e');
-      return fallbackLocation;
-    }
-  }
-
-  Future<dynamic> _showLocationDisabledAlertDialog(BuildContext context) {
-    if (Platform.isiOS) {
-      return showCupertinoDialog(
-          context: context,
-          builder: (BuildContext ctx) {
-            return CupertinoAlertDialog(
-              title: const Text("Location is disabled"),
-              content: const Text(
-                "To use location, go to your Settings App > Privacy > Location Services.",
-              ),
-              actions: [
-                CupertinoDialogAction(
-                  child: const Text("Cancel"),
-                  onPressed: () {
-                    Navigator.of(context).pop(false);
-                  },
-                ),
-                CupertinoDialogAction(
-                  child: const Text("Ok"),
-                  onPressed: () {
-                    Navigator.of(context).pop(true);
-                  },
-                )
-              ],
-            );
-          });
-    } else {
-      return showDialog(
-        context: context,
-        builder: (BuildContext ctx) {
-          return AlertDialog(
-            title: const Text("Location is disabled"),
-            content: const Text(
-              "The app needs to access your location. Please enable location service.",
-            ),
-            actions: [
-              TextButton(
-                child: const Text("Cancel"),
-                onPressed: () async {
-                  Navigator.of(context).pop(false);
-                },
-              ),
-              TextButton(
-                child: const Text("OK"),
-                onPressed: () {
-                  Geolocator.openLocationSettings().then((value) {
-                    if (mounted) Navigator.of(context).pop(true);
-                  });
-                },
-              ),
-            ],
-          );
-        },
-      );
+      _reportError('Nearby places failed for $latLng', e);
+      if (mounted) setState(() => nearbyPlaces = []);
+    } finally {
+      if (mounted) setState(() => _nearbyLoading = false);
     }
   }
 
@@ -1645,5 +1437,43 @@ class PlacePickerState extends State<PlacePicker>
     }
 
     return "${_geocodingResult?.formattedAddress}";
+  }
+}
+
+/// How the last address lookup went.
+enum _AddressStatus {
+  /// Nothing looked up yet.
+  pending,
+  found,
+
+  /// Google has no address for the spot.
+  notFound,
+  failed,
+}
+
+/// Why the picker could not use the device's position.
+enum _LocationNotice { denied, unknown }
+
+/// Stands in for the map until the first position is known: a calm,
+/// pulsing surface, with the search bar and sheet already in place.
+class _MapPlaceholder extends StatelessWidget {
+  const _MapPlaceholder({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final skin = PickerSkin.of(context);
+    return Positioned.fill(
+      child: ColoredBox(
+        color: Theme.of(context).colorScheme.surface,
+        child: Skeleton(
+          label: label,
+          child: ColoredBox(
+            color: skin.skeletonColor(context).withValues(alpha: .5),
+          ),
+        ),
+      ),
+    );
   }
 }

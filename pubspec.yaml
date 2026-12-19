@@ -4,25 +4,28 @@ homepage: https://github.com/joafc96/place_picker_google
 repository: https://github.com/joafc96/place_picker_google
 issue_tracker: https://github.com/joafc96/place_picker_google/issues
 documentation: https://github.com/joafc96/place_picker_google/blob/main/README.md
-version: 0.0.20
+version: 1.0.0
 
 environment:
-  sdk: ^3.6.0
-  flutter: ">=3.27.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
     sdk: flutter
 
-  http: ^1.5.0
-  google_maps_flutter: ^2.12.3
-  geolocator: ^14.0.2
-  geocoding: ^4.0.0
+  http: ^1.7.0
+  google_maps_flutter: ^2.20.1
+  geolocator: ^14.2.0
+  geocoding: ^5.1.0
+  pointer_interceptor: ^0.10.1+3
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0
+  flutter_lints: ^6.0.0
 
 flutter:
   uses-material-design: true

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:place_picker_google/src/entities/component.dart';
 import 'package:place_picker_google/src/services/google_maps_http_service.dart';
 
+/// Places API (Legacy) web service.
 class GoogleMapsPlacesService extends GoogleMapsHTTPService {
   GoogleMapsPlacesService({
     super.apiKey,
@@ -59,7 +60,7 @@ class GoogleMapsPlacesService extends GoogleMapsHTTPService {
     }
 
     if (origin != null) {
-      params['origin'] = origin.toString();
+      params['origin'] = '${origin.latitude},${origin.longitude}';
     }
 
     if (location != null) {

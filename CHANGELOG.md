@@ -1,8 +1,99 @@
-## [0.0.21] - 04 Aug 2025
-* Updated http version from 1.4.0 to 1.5.0.
-* Updated google entities to have const constructors.
-* Organised config models to separate config directory.
-* Updated README.md
+## [1.0.0] - 2026-12-19
+
+### Breaking
+* Places calls now use **Places API (New)** by default (#51). Google no longer lets new Cloud projects
+  enable the legacy Places API. Enable "Places API (New)" for your key, or set
+  `placesApiVersion: PlacesApiVersion.legacy` to keep the old endpoints.
+* Requires Flutter 3.47 and Dart 3.13 (needed by google_maps_flutter 2.20, material_ui and cupertino_ui).
+* Built on `material_ui` and `cupertino_ui` instead of `package:flutter/material.dart`. An app still on
+  `flutter/material` no longer styles the picker through its `MaterialApp` theme: migrate the app with
+  `dart fix --apply --code=migrate_design_widgets`, or wrap the picker in a `material_ui` `Theme`
+  (see the README).
+* `GoogleAPIParameters.language` and `region` are now nullable and default to null. The language follows the
+  app's locale and no region is sent, instead of always `en` and `us`.
+* `GoogleAPIParameters.fields` takes Places API (New) field names when using the new API.
+* Removed fields deprecated since 0.0.15 and 0.0.17: `selectedLocationNameStyle`,
+  `selectedFormattedAddressStyle`, `selectedActionButtonChild`, `autocompletePlacesSearchRadius`
+  and `LocalizationConfig.selectActionLocation`. Also removed the unused `LocalizationConfig.languageCode`.
+* New default look, native per platform: like Apple Maps on iOS and macOS, like Google Maps on Android and
+  everywhere else. Set `style: PickerStyle.material` or `PickerStyle.cupertino` to force one.
+* The selected place and nearby places now sit in a sheet over the bottom of the map, and the map is padded
+  by it, so the pin stays centred in the visible part. A `selectedPlaceWidgetBuilder` widget is now drawn
+  over the map too, so give it its own background.
+* `selectedPlaceConfig` defaults to `const SelectedPlaceConfig()`, whose unset styles follow the platform
+  look. Pass `SelectedPlaceConfig.init()` for the old grey text.
+* Dragging the map no longer snaps the camera back to the pin's spot when it stops.
+* `SearchInputDecorationConfig.filled` is now nullable. It defaults to filled only when a fill colour is
+  set there or in the app's `InputDecorationTheme`, since the platform look draws the bar around it.
+* Removed the unused `PlacesAutocompleteStatus`, `PlacesDetailsStatus`, `NearbySearchStatus` and
+  `AddressComponentTypes` enums.
+
+### Added
+* `style` on `PlacePicker` (`PickerStyle.adaptive`, `cupertino`, `material`).
+* Motion: the camera glides to picked places, the pin lifts while the map is dragged and drops back with
+  a small bounce and a haptic tap, the address shows a pulsing placeholder while it loads and fades in,
+  and suggestions fade and slide in. All of it follows the system Reduce Motion setting.
+* Confirm is disabled while the address is loading, so a half resolved place can't be picked.
+* On iOS, a "Cancel" button beside the focused search field, as in Apple Maps.
+* "Locate me" shows a spinner while it waits for the position.
+* Loading placeholders everywhere: a pulsing surface while the picker opens, placeholder rows while
+  search results and nearby places load, and the address placeholder in the sheet.
+* Failures are shown to the user, not only sent to `onError`:
+  * Address lookup failed: the sheet says so, offers "Try again" and keeps Confirm disabled.
+  * No address for the spot: the sheet asks to move the pin.
+  * Search failed: says so under the search field, instead of "No results found", with "Try again".
+  * A picked suggestion couldn't be opened: says so, with "Try again".
+  * Location access off: a line in the sheet with a button to the app's settings.
+  * Position unknown: a line in the sheet with "Try again".
+* New `LocalizationConfig` texts for these: `addressError`, `noAddressFound`, `searchError`,
+  `placeError`, `retry`, `locationDenied`, `locationUnknown`, `openSettings`.
+* `placesApiVersion` and `placesBaseUrl` on `PlacePicker`.
+* `onError` on `PlacePicker`: failed lookups reach the app, with Google's status in a `GoogleApiException`,
+  instead of only showing as "No results found".
+* `AutoCompleteItem` has a constructor with named fields.
+* `mapId` on `PlacePicker`, matching google_maps_flutter. `cloudMapId` still works but is deprecated.
+* Search by coordinates: typing `29.3786, 47.9903` offers to move the map there (#22).
+  Turn off with `enableCoordinateSearch: false`.
+* `SearchInputDecorationConfig.elevation`, `shadowColor` and `borderRadius` for a shadow around the search
+  field (#25). Its border and fill color now fall back to the app's `InputDecorationTheme`.
+* Selected place and nearby places panels hide while the keyboard is open (#38).
+  Turn off with `hideBottomPanelsWhenKeyboardOpen: false`.
+* On the web, the search field, suggestions, buttons and panels no longer pass clicks through to the
+  map (#52), using `pointer_interceptor`.
+* Dialog texts for disabled location services are now in `LocalizationConfig`.
+* Nearby places show the new API's icons on their background color.
+
+### Deprecated
+* `autoCompleteOverlayElevation`: the suggestions panel takes its shadow from the platform look.
+
+### Fixed
+* Crash `GoogleMapController used after GoogleMap widget disposed` when the picker closes during a camera
+  move (#53). Timers, overlays and HTTP clients are now cleaned up on dispose.
+* Search text with spaces was sent to Google with literal `+` signs.
+* `GoogleAPIParameters.origin` was sent as `LatLng(...)` instead of `lat,lng`.
+* `GoogleAPIParameters.strictbounds` was never sent.
+* Autocomplete answers arriving out of order could overwrite newer results.
+* Autocomplete session tokens are renewed after each place is picked, as Google's billing expects.
+  Legacy place details now ask only for `geometry`, so Google no longer bills every field.
+* `polylines`, `buildingsEnabled` and `webGestureHandling` were accepted but never passed to the map.
+* A focus node or text controller passed in from outside is no longer disposed by the picker.
+* The clear icon in the search field now updates when the text is cleared from code.
+* `LocationResult.fromJson` failed on `political`. `NearbyPlace` JSON now stores `latLng` as a map.
+* Suggestion highlighting no longer throws on out of range offsets.
+* Nearby place items with no icon no longer crash.
+* The loading spinner after a failed "locate me" no longer stays on screen.
+* With `useFreeGeocoding`, the selected place now takes the name of the suggestion or nearby place the user
+  picked, as it already did with Google geocoding.
+* Google's own locate button no longer shows behind the picker's locate button.
+* After a failed address lookup, the previous place stayed selected and Confirm picked it.
+* When no position can be read, the map opens zoomed out on the default location instead of at full zoom.
+
+### Changed
+* Internals split by job: `PlacesClient` (Places API (New) or legacy), `ReverseGeocoder` (Google or device)
+  and `DeviceLocation` (geolocator), so the widget only decides what to show.
+* google_maps_flutter ^2.20.1, geolocator ^14.2.0, geocoding ^5.1.0, http ^1.7.0, flutter_lints ^6.0.0.
+* Updated http from 1.4.0 to 1.5.0, made Google entities const and moved config models to a configs
+  folder (unreleased 0.0.21 changes).
 
 ## [0.0.20] - 04 Aug 2025
 * Added political attribute. @samfzb

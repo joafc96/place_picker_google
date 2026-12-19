@@ -6,16 +6,15 @@ import 'package:http/http.dart' as http;
 final kGMapsBaseUrl = Uri.parse('https://maps.googleapis.com/maps/api/');
 
 abstract class GoogleMapsHTTPService {
-  @protected
   final http.Client _httpClient;
 
-  @protected
+  /// True when this service created [_httpClient] and so must close it.
+  final bool _ownsHttpClient;
+
   late final Uri _url;
 
-  @protected
   final String? _apiKey;
 
-  @protected
   final Map<String, String>? _apiHeaders;
 
   Uri get url => _url;
@@ -28,13 +27,12 @@ abstract class GoogleMapsHTTPService {
 
   GoogleMapsHTTPService({
     required String apiPath,
-    String? apiKey,
+    this._apiKey,
     String? baseUrl,
     http.Client? httpClient,
-    Map<String, String>? apiHeaders,
+    this._apiHeaders,
   })  : _httpClient = httpClient ?? http.Client(),
-        _apiKey = apiKey,
-        _apiHeaders = apiHeaders {
+        _ownsHttpClient = httpClient == null {
     var uri = kGMapsBaseUrl;
 
     if (baseUrl != null) {
@@ -42,17 +40,6 @@ abstract class GoogleMapsHTTPService {
     }
 
     _url = uri.replace(path: '${uri.path}$apiPath');
-  }
-
-  @protected
-  String buildQuery(Map<String, dynamic> params) {
-    return params.entries.where((entry) => entry.value != null).map((entry) {
-      final value = entry.value;
-      if (value is Iterable) {
-        return '${entry.key}=${value.map((v) => v.toString()).join("|")}';
-      }
-      return '${entry.key}=$value';
-    }).join('&');
   }
 
   @protected
@@ -68,11 +55,14 @@ abstract class GoogleMapsHTTPService {
     Map<String, String>? headers,
   }) async {
     final postHeaders = {
-      'Content-type': 'application/json',
-      if (headers != null) ...headers,
+      'Content-Type': 'application/json',
+      ...?headers,
     };
     return httpClient.post(Uri.parse(url), body: body, headers: postHeaders);
   }
 
-  void dispose() => httpClient.close();
+  /// Closes the HTTP client, unless it was passed in from outside.
+  void dispose() {
+    if (_ownsHttpClient) httpClient.close();
+  }
 }

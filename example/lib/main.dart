@@ -1,19 +1,18 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_config/flutter_config.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:place_picker_google/place_picker_google.dart';
 
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import 'dart:io' show Platform;
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+/// Google Maps keys, passed in at build time from example/.env with
+/// `flutter run --dart-define-from-file=.env`.
+const _androidKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY_ANDROID');
+const _iosKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY_IOS');
+const _webKey = String.fromEnvironment('GOOGLE_MAPS_API_KEY_WEB');
 
-  if (!kIsWeb) {
-    await FlutterConfig.loadEnvVariables();
-  }
-
+void main() {
   runApp(
     const MyApp(),
   );
@@ -75,8 +74,9 @@ class _GooglePlacePickerExampleState extends State<GooglePlacePickerExample> {
   }
 
   void showPlacePicker() {
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
+        fullscreenDialog: true,
         builder: (context) {
           return PlacePicker(
             useFreeGeocoding: _useFreeGeocoding,
@@ -85,10 +85,10 @@ class _GooglePlacePickerExampleState extends State<GooglePlacePickerExample> {
                 : "https://maps.googleapis.com/maps/api/",
             usePinPointingSearch: true,
             apiKey: kIsWeb
-                ? "GOOGLE_MAPS_API_KEY_WEB"
+                ? _webKey
                 : Platform.isAndroid
-                    ? FlutterConfig.get('GOOGLE_MAPS_API_KEY_ANDROID')
-                    : FlutterConfig.get('GOOGLE_MAPS_API_KEY_IOS'),
+                    ? _androidKey
+                    : _iosKey,
             onPlacePicked: (LocationResult result) {
               debugPrint("Place picked: ${result.formattedAddress}");
               Navigator.of(context).pop();
@@ -118,7 +118,7 @@ class _GooglePlacePickerExampleState extends State<GooglePlacePickerExample> {
             // selectedPlaceWidgetBuilder: (ctx, state, result) {
             //   return const SizedBox.shrink();
             // },
-            autocompletePlacesSearchRadius: 150,
+            googleAPIParameters: const GoogleAPIParameters(radius: 150),
           );
         },
       ),
